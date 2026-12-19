@@ -2,35 +2,37 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-canvas: #f8f9fa;
+  --bg-canvas: #f3f6fa;
   --bg-surface: #ffffff;
-  --bg-recessed: #f1f3f5;
-  --bg-hover: #f3f5f8;
-  --border-hairline: #cfd6de;
-  --border-strong: #94a3b8;
-  --text-primary: #0b1f3a;
+  --bg-recessed: #f8fafc;
+  --bg-hover: #f1f5f9;
+  --border-hairline: #dce3ec;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f2440;
   --text-secondary: #334155;
-  --text-muted: #475569;
-  --accent-primary: #0b1f3a;
-  --accent-primary-hover: #153159;
+  --text-muted: #64748b;
+  --accent-primary: #0f2440;
+  --accent-primary-hover: #1a365d;
   --accent-primary-fg: #ffffff;
-  --accent-brass: #9a6b16;
+  --accent-emerald: #147a58;
+  --accent-brass: #b08432;
 }
 
 html.dark {
   --bg-canvas: #0b1220;
-  --bg-surface: #111a2c;
-  --bg-recessed: #0f1727;
-  --bg-hover: #17233a;
-  --border-hairline: #24324a;
-  --border-strong: #3b4f70;
-  --text-primary: #e8eef7;
+  --bg-surface: #111b2e;
+  --bg-recessed: #0e1626;
+  --bg-hover: #18253d;
+  --border-hairline: #23324c;
+  --border-strong: #364b6e;
+  --text-primary: #edf2f8;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
-  --accent-primary: #d4a64a;
-  --accent-primary-hover: #e2b963;
-  --accent-primary-fg: #0b1220;
-  --accent-brass: #d4a64a;
+  --accent-primary: #2563eb;
+  --accent-primary-hover: #3b82f6;
+  --accent-primary-fg: #ffffff;
+  --accent-emerald: #10b981;
+  --accent-brass: #eab308;
 }
 
 @layer base {

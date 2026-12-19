@@ -8,7 +8,6 @@ import { AlertFeed } from '../components/AlertFeed';
 import { CameraGrid } from '../components/CameraGrid';
 import {
   CivicFooter,
-  CivicTopRule,
   InstitutionalMasthead,
   PipelineBar,
   ZoneBoundaryStrip,
@@ -35,34 +34,35 @@ export function OfficerPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <CivicTopRule />
-
       <InstitutionalMasthead
         subtitle="Polling Officer Console · Station PS-042"
         rightSlot={
           role === 'presiding_officer' ? (
             <Link
               to="/presiding"
-              className="h-8 px-3 inline-flex items-center text-[11px] font-semibold uppercase tracking-[0.05em] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] rounded-[2px] hover:bg-[var(--accent-primary-hover)]"
+              className="px-2.5 py-1 rounded-[5px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-[10.5px] font-semibold uppercase tracking-[0.04em] hover:bg-[var(--accent-primary-hover)]"
             >
-              Presiding View
+              Presiding Command
             </Link>
           ) : null
         }
       />
 
       <ZoneBoundaryStrip occupancy={occupancy} />
-      <PipelineBar />
 
-      <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-hairline)]">
-        <div className="lg:col-span-7 flex flex-col divide-y divide-[var(--border-hairline)] bg-[var(--bg-surface)]">
+      <main className="flex-1 mx-auto w-full max-w-[1600px] px-4 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-4">
           <VerificationConsole />
-          <StateBoard />
         </div>
 
-        <div className="lg:col-span-5 flex flex-col divide-y divide-[var(--border-hairline)] bg-[var(--bg-canvas)]">
-          <CameraGrid />
-          <AlertFeed allowResolve={role === 'presiding_officer'} />
+        <div className="lg:col-span-5 space-y-4">
+          <PipelineBar />
+          <CameraGrid title="Multi-Camera Re-ID" />
+        </div>
+
+        <div className="lg:col-span-3 space-y-4">
+          <AlertFeed allowResolve={role === 'presiding_officer'} title="Security & Anomaly Feed" />
+          <StateBoard />
         </div>
       </main>
 

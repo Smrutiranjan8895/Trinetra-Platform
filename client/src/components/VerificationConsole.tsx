@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import {
-  CheckCircle2,
-  FileWarning,
+  Check,
   Fingerprint,
   FlaskConical,
   KeyRound,
@@ -30,16 +29,14 @@ export function VerificationConsole() {
   const refreshAll = useTrinetraStore((s) => s.refreshAll);
 
   const [cameraId, setCameraId] = useState('cam-face');
-  const [fallbackReason, setFallbackReason] = useState('Physical ID verified; sensor unreadable');
+  const [fallbackReason, setFallbackReason] = useState('ID document verified; sensor fallback');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Enroll modal
   const [showEnrollModal, setShowEnrollModal] = useState(false);
   const [enrollVoterId, setEnrollVoterId] = useState('');
   const [enrollName, setEnrollName] = useState('');
 
-  // Simulator drawer
   const [showSim, setShowSim] = useState(false);
   const [simCamId, setSimCamId] = useState('cam-queue');
   const [simTrackId, setSimTrackId] = useState('P1');
@@ -73,7 +70,7 @@ export function VerificationConsole() {
       });
       setDeskSelection(res.voter_id, deskTrackId);
       setStatusMsg(
-        `Volunteer ${res.voter_id} registered${res.sent_to_worker ? ' & face template capture triggered on ML worker' : ' (ML worker offline; ready for simulator)'}.`,
+        `Voter ${res.voter_id} registered${res.sent_to_worker ? ' & face capture sent to ML' : ' (ready for simulator)'}.`,
       );
       setEnrollVoterId('');
       setEnrollName('');
@@ -81,7 +78,9 @@ export function VerificationConsole() {
     });
   };
 
-  // Compute stepper progress for the active or latest session
+  const sessionVoter = latestSession
+    ? voters.find((v) => v.voter_id === latestSession.voter_id)
+    : voters.find((v) => v.voter_id === deskVoterId);
   const sessionTrack = latestSession
     ? tracks.find((t) => t.track_id === latestSession.track_id)
     : undefined;
@@ -106,353 +105,308 @@ export function VerificationConsole() {
   const faceScoreVal = latestSession?.face_score ?? 0;
 
   return (
-    <div className="flex flex-col divide-y divide-[var(--border-hairline)]">
-      {/* A. Verification Desk Toolbar */}
-      <section className="p-4 sm:p-5 bg-[var(--bg-surface)]">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3.5">
-          <div>
-            <h2 className="font-serif-editorial text-[16px] font-semibold text-[var(--text-primary)]">
-              Verification Desk Control
-            </h2>
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Bind anonymous track label to voter verification session
-            </p>
-          </div>
+    <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 space-y-4">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-primary)]">
+            Active Voter Verification
+          </h2>
+          {latestSession && (
+            <span className="font-mono-tech text-[10px] text-[var(--text-muted)]">
+              · {latestSession.session_id.slice(0, 11)}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowEnrollModal(true)}
+            className="h-7 px-2.5 inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--text-primary)] bg-[var(--bg-recessed)] border border-[var(--border-hairline)] rounded-[5px] hover:bg-[var(--bg-hover)]"
+          >
+            <UserPlus className="w-3 h-3" /> Enroll
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSim((v) => !v)}
+            className={`h-7 px-2.5 inline-flex items-center gap-1 text-[10.5px] font-medium border rounded-[5px] transition-colors ${
+              showSim
+                ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309] dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-300'
+                : 'bg-[var(--bg-recessed)] border-[var(--border-hairline)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            <FlaskConical className="w-3 h-3" /> Simulator
+          </button>
+        </div>
+      </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowEnrollModal(true)}
-              className="h-8 px-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-primary)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[2px] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
-            >
-              <UserPlus className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-              Enroll Volunteer
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSim((v) => !v)}
-              className={`h-8 px-3 inline-flex items-center gap-1.5 text-[11px] font-semibold border rounded-[2px] transition-colors ${
-                showSim
-                  ? 'bg-[#FFFBEB] border-[#B45309] text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300'
-                  : 'bg-[var(--bg-canvas)] border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]'
-              }`}
-            >
-              <FlaskConical className="w-3.5 h-3.5" />
-              {showSim ? 'Hide Simulator' : 'Demo Simulator'}
-            </button>
-          </div>
+      {/* 4-Step Connected Node Stepper */}
+      <div className="relative flex items-start justify-between px-1 pt-1">
+        <div className="absolute left-6 right-6 top-4 h-[1.5px] bg-[var(--border-hairline)]" />
+        {[
+          { n: 1, label: '1. FACE & LIVENESS' },
+          { n: 2, label: '2. FINGERPRINT' },
+          { n: 3, label: '3. EVIDENCE FUSION' },
+          { n: 4, label: '4. TOKEN DISPATCH' },
+        ].map((s) => {
+          const done = Boolean(latestSession) && (activeStep > s.n || (activeStep === 4 && s.n === 4));
+          const current = Boolean(latestSession) && activeStep === s.n && !done;
+          return (
+            <div key={s.n} className="relative z-10 flex flex-col items-center text-center w-1/4">
+              <div
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-colors ${
+                  done
+                    ? 'bg-[#0F2440] border-[#0F2440] text-white dark:bg-emerald-600 dark:border-emerald-600'
+                    : current
+                      ? 'bg-[var(--bg-surface)] border-[#0F2440] text-[#0F2440] dark:border-blue-400 dark:text-blue-300'
+                      : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--text-muted)]'
+                }`}
+              >
+                {done ? <Check className="w-3.5 h-3.5" /> : s.n}
+              </div>
+              <span className="mt-1.5 text-[9px] font-mono-tech font-semibold tracking-[0.03em] text-[var(--text-muted)] leading-tight">
+                {s.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Session Starter Bar */}
+      <div className="p-2.5 rounded-[6px] bg-[var(--bg-recessed)] border border-[var(--border-hairline)] space-y-2">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <select
+            value={deskVoterId}
+            onChange={(e) => setDeskSelection(e.target.value, deskTrackId)}
+            className="sm:col-span-6 h-8 px-2 text-[11.5px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[5px] text-[var(--text-primary)]"
+          >
+            {voters.map((v) => (
+              <option key={v.voter_id} value={v.voter_id}>
+                {v.voter_id} — {v.full_name} {v.voted ? '(VOTED)' : ''}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            list="desk-track-list"
+            value={deskTrackId}
+            onChange={(e) => setDeskSelection(deskVoterId, e.target.value)}
+            placeholder="Track P1"
+            className="sm:col-span-3 h-8 px-2 text-[11.5px] font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[5px] text-[var(--text-primary)]"
+          />
+          <datalist id="desk-track-list">
+            {tracks.map((t) => (
+              <option key={t.track_id} value={t.track_id} />
+            ))}
+          </datalist>
+
+          <select
+            value={cameraId}
+            onChange={(e) => setCameraId(e.target.value)}
+            className="sm:col-span-3 h-8 px-2 text-[11px] font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[5px] text-[var(--text-primary)]"
+          >
+            {cameras.length === 0 ? (
+              <option value="cam-face">cam-face</option>
+            ) : (
+              cameras.map((c) => (
+                <option key={c.camera_id} value={c.camera_id}>
+                  {c.camera_id}
+                </option>
+              ))
+            )}
+          </select>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-          <div className="sm:col-span-4 space-y-1">
-            <label className="block font-mono-tech text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
-              Voter Record
-            </label>
+        <button
+          type="button"
+          disabled={!token}
+          onClick={() =>
+            void runAction(async () => {
+              if (!token) return;
+              const res = await verificationApi.startSession(token, {
+                voter_id: deskVoterId,
+                track_id: deskTrackId.trim().toUpperCase(),
+                camera_id: cameraId,
+              });
+              setStatusMsg(`Opened session for ${res.session.voter_id} (${res.session.track_id}).`);
+            })
+          }
+          className="w-full h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-semibold uppercase tracking-[0.06em] rounded-[5px] inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
+        >
+          <Play className="w-3 h-3 fill-current" />
+          Start Verification Session
+        </button>
+      </div>
+
+      {/* Collapsible Dev Simulator */}
+      {showSim && token && (
+        <div className="p-3 rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB]/70 dark:bg-amber-950/25 dark:border-amber-800 space-y-2.5 text-[11px]">
+          <div className="flex items-center justify-between">
+            <span className="font-mono-tech font-semibold text-[#B45309] dark:text-amber-300">
+              DEMO ML SIMULATOR
+            </span>
+            <StatusTag tone="amber" mono>
+              FAKE EVENTS
+            </StatusTag>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
             <select
-              value={deskVoterId}
-              onChange={(e) => setDeskSelection(e.target.value, deskTrackId)}
-              className="w-full h-9 px-2.5 text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              value={simCamId}
+              onChange={(e) => setSimCamId(e.target.value)}
+              className="h-7 px-2 font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[4px]"
             >
-              {voters.map((v) => (
-                <option key={v.voter_id} value={v.voter_id}>
-                  {v.voter_id} — {v.full_name} {v.voted ? '(VOTED)' : ''}
+              {cameras.map((c) => (
+                <option key={c.camera_id} value={c.camera_id}>
+                  {c.camera_id} [{c.zone}]
                 </option>
               ))}
             </select>
-          </div>
-
-          <div className="sm:col-span-2 space-y-1">
-            <label className="block font-mono-tech text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
-              Track ID
-            </label>
             <input
               type="text"
-              list="desk-track-list"
-              value={deskTrackId}
-              onChange={(e) => setDeskSelection(deskVoterId, e.target.value)}
-              className="w-full h-9 px-2.5 text-[12px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              value={simTrackId}
+              onChange={(e) => setSimTrackId(e.target.value)}
+              placeholder="P1"
+              className="h-7 px-2 font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[4px]"
             />
-            <datalist id="desk-track-list">
-              {tracks.map((t) => (
-                <option key={t.track_id} value={t.track_id} />
-              ))}
-            </datalist>
           </div>
+          <button
+            type="button"
+            onClick={() =>
+              void runAction(async () => {
+                await verificationApi.simulateReid(token, {
+                  camera_id: simCamId,
+                  global_track_id: simTrackId.trim().toUpperCase(),
+                });
+                setStatusMsg(`Injected Re-ID sighting for ${simTrackId} on ${simCamId}.`);
+              })
+            }
+            className="w-full h-7 bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] font-semibold rounded-[4px]"
+          >
+            Send Re-ID Sighting
+          </button>
 
-          <div className="sm:col-span-3 space-y-1">
-            <label className="block font-mono-tech text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
-              Face Camera
-            </label>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              max="1"
+              value={simFaceScore}
+              onChange={(e) => setSimFaceScore(e.target.value)}
+              className="h-7 px-2 font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[4px]"
+            />
             <select
-              value={cameraId}
-              onChange={(e) => setCameraId(e.target.value)}
-              className="w-full h-9 px-2.5 text-[12px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+              value={simLiveness}
+              onChange={(e) => setSimLiveness(e.target.value as 'pass' | 'fail' | 'uncertain')}
+              className="h-7 px-2 font-mono-tech bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[4px]"
             >
-              {cameras.length === 0 ? (
-                <option value="cam-face">cam-face</option>
-              ) : (
-                cameras.map((c) => (
-                  <option key={c.camera_id} value={c.camera_id}>
-                    {c.camera_id} ({c.zone})
-                  </option>
-                ))
-              )}
+              <option value="pass">Liveness: PASS</option>
+              <option value="fail">Liveness: FAIL</option>
+              <option value="uncertain">Liveness: UNCERTAIN</option>
             </select>
           </div>
-
-          <div className="sm:col-span-3">
-            <button
-              type="button"
-              disabled={!token}
-              onClick={() =>
-                void runAction(async () => {
-                  if (!token) return;
-                  const res = await verificationApi.startSession(token, {
-                    voter_id: deskVoterId,
-                    track_id: deskTrackId.trim().toUpperCase(),
-                    camera_id: cameraId.trim(),
-                  });
-                  setStatusMsg(
-                    `Verification session opened for ${res.session.voter_id} [${res.session.track_id}].`,
-                  );
-                })
-              }
-              className="w-full h-9 px-3 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-semibold tracking-[0.06em] uppercase rounded-[2px] inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40"
-            >
-              <Play className="w-3 h-3 fill-current" />
-              Start Session
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={!activeSession}
+            onClick={() =>
+              void runAction(async () => {
+                if (!activeSession) return;
+                await verificationApi.simulateFace(token, {
+                  session_id: activeSession.session_id,
+                  claimed_voter_id: activeSession.voter_id,
+                  face_score: Number(simFaceScore),
+                  liveness: simLiveness,
+                });
+                setStatusMsg(`Injected FaceResult (${simFaceScore}, ${simLiveness}).`);
+              })
+            }
+            className="w-full h-7 bg-[#147A58] text-white font-semibold rounded-[4px] disabled:opacity-40"
+          >
+            Send Face Result
+          </button>
         </div>
-      </section>
-
-      {/* Collapsible Demo ML Simulator Drawer */}
-      {showSim && token && (
-        <section className="p-4 sm:p-5 bg-[#FFFBEB]/60 dark:bg-amber-950/20 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#B45309] dark:text-amber-300">
-              Simulated ML Event Injector · Phase 2 Demo Mode
-            </span>
-            <StatusTag tone="amber" mono>
-              DEV SIMULATOR
-            </StatusTag>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-2">
-              <div className="text-[11px] font-semibold text-[var(--text-primary)]">
-                1. Inject Re-ID Camera Sighting
-              </div>
-              <div className="flex gap-2">
-                <select
-                  value={simCamId}
-                  onChange={(e) => setSimCamId(e.target.value)}
-                  className="flex-1 h-8 px-2 text-[11px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)]"
-                >
-                  {cameras.map((c) => (
-                    <option key={c.camera_id} value={c.camera_id}>
-                      {c.camera_id} [{c.zone}]
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  value={simTrackId}
-                  onChange={(e) => setSimTrackId(e.target.value)}
-                  placeholder="P1"
-                  className="w-16 h-8 px-2 text-[11px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)]"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  void runAction(async () => {
-                    await verificationApi.simulateReid(token, {
-                      camera_id: simCamId,
-                      global_track_id: simTrackId.trim().toUpperCase(),
-                    });
-                    setStatusMsg(`Injected Re-ID sighting for ${simTrackId} at ${simCamId}.`);
-                  })
-                }
-                className="w-full h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-semibold uppercase tracking-[0.05em] rounded-[2px]"
-              >
-                Send Re-ID Sighting
-              </button>
-            </div>
-
-            <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-2">
-              <div className="text-[11px] font-semibold text-[var(--text-primary)]">
-                2. Inject Face Result{' '}
-                <span className="font-mono-tech font-normal text-[var(--text-muted)]">
-                  {activeSession ? `(${activeSession.voter_id})` : '(start session first)'}
-                </span>
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="1"
-                  value={simFaceScore}
-                  onChange={(e) => setSimFaceScore(e.target.value)}
-                  className="w-20 h-8 px-2 text-[11px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)]"
-                />
-                <select
-                  value={simLiveness}
-                  onChange={(e) =>
-                    setSimLiveness(e.target.value as 'pass' | 'fail' | 'uncertain')
-                  }
-                  className="flex-1 h-8 px-2 text-[11px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)]"
-                >
-                  <option value="pass">Liveness: PASS</option>
-                  <option value="fail">Liveness: FAIL (Spoof)</option>
-                  <option value="uncertain">Liveness: UNCERTAIN</option>
-                </select>
-              </div>
-              <button
-                type="button"
-                disabled={!activeSession}
-                onClick={() =>
-                  void runAction(async () => {
-                    if (!activeSession) return;
-                    await verificationApi.simulateFace(token, {
-                      session_id: activeSession.session_id,
-                      claimed_voter_id: activeSession.voter_id,
-                      face_score: Number(simFaceScore),
-                      liveness: simLiveness,
-                    });
-                    setStatusMsg(
-                      `Injected FaceResult (score=${simFaceScore}, liveness=${simLiveness}).`,
-                    );
-                  })
-                }
-                className="w-full h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-semibold uppercase tracking-[0.05em] rounded-[2px] disabled:opacity-40"
-              >
-                Send Face Result
-              </button>
-            </div>
-          </div>
-        </section>
       )}
 
-      {/* B. Active Verification Dossier & Dual-Stream Evidence Fusion Matrix */}
+      {/* Active Dossier Details */}
       {latestSession && token ? (
-        <section className="p-4 sm:p-5 bg-[var(--bg-canvas)] space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 bg-[var(--accent-brass)]" />
-              <h3 className="font-mono-tech text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
-                Verification Dossier · {latestSession.voter_id} / {latestSession.track_id ?? '-'}
-              </h3>
-              <StatusTag
-                tone={latestSession.status === 'COMPLETED' ? 'forest' : 'navy'}
-                mono
-              >
-                {latestSession.status}
-              </StatusTag>
+        <>
+          <div className="px-3 py-2 rounded-[6px] bg-[var(--bg-recessed)] border border-[var(--border-hairline)] text-[11.5px] space-y-0.5">
+            <div className="font-semibold text-[var(--text-primary)]">
+              Voter ID: <span className="font-mono-tech">{latestSession.voter_id}</span> ·{' '}
+              {sessionVoter?.full_name ?? 'Volunteer'}
             </div>
-            <span className="font-mono-tech text-[11px] text-[var(--text-muted)]">
-              RETRIES: FACE {latestSession.retries_face}/3 · FP {latestSession.retries_fp}/3
-            </span>
+            <div className="font-mono-tech text-[11px] text-[var(--text-muted)]">
+              Track Label: {latestSession.track_id ?? '—'} ({sessionTrack?.state ?? 'QUEUE'})
+            </div>
           </div>
 
-          {/* Numbered Horizontal Stepper */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 border border-[var(--border-hairline)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-hairline)] bg-[var(--bg-surface)]">
-            {[
-              { n: 1, title: '01 FACE + LIVENESS' },
-              { n: 2, title: '02 FINGERPRINT' },
-              { n: 3, title: '03 FUSION ENGINE' },
-              { n: 4, title: '04 TOKEN ISSUE' },
-            ].map((s) => {
-              const done = activeStep > s.n || (activeStep === 4 && s.n === 4);
-              const current = activeStep === s.n && !done;
-              return (
-                <div
-                  key={s.n}
-                  className={`px-3 py-2 text-[10px] font-mono-tech font-semibold tracking-[0.05em] flex items-center justify-between ${
-                    done
-                      ? 'bg-[#F0FDF4] text-[#166534] dark:bg-emerald-950/40 dark:text-emerald-300'
-                      : current
-                        ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-fg)]'
-                        : 'text-[var(--text-muted)]'
-                  }`}
-                >
-                  <span className="truncate">{s.title}</span>
-                  {done && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Dual-Stream Evidence Fusion Matrix */}
-          <div className="grid grid-cols-1 md:grid-cols-2 border border-[var(--border-hairline)] divide-y md:divide-y-0 md:divide-x divide-[var(--border-hairline)] bg-[var(--bg-surface)]">
-            {/* STREAM A: Biometric (Definitive) */}
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
-                  Stream A · Biometric
-                </span>
-                <StatusTag tone="navy">Definitive</StatusTag>
+          {/* Side-by-side Stream A & Stream B */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Stream A */}
+            <div className="rounded-[6px] border border-[var(--border-hairline)] p-3 space-y-3 bg-[var(--bg-surface)]">
+              <div className="text-[10.5px] font-bold text-[var(--text-primary)]">
+                Stream A (Biometrics · Definitive)
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
-                    <ScanFace className="w-3.5 h-3.5" />
-                    Face Match (Cosine)
-                  </span>
-                  <span className="font-mono-tech font-semibold text-[var(--text-primary)]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-12 h-12 rounded-[5px] border border-[#A7F3D0] bg-[#ECFDF5] dark:bg-emerald-950/40 dark:border-emerald-800 flex items-center justify-center shrink-0">
+                  <ScanFace className="w-6 h-6 text-[#147A58] dark:text-emerald-300" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono-tech font-bold text-[#147A58] dark:text-emerald-300">
+                    LIVENESS: {latestSession.liveness?.toUpperCase() ?? 'PENDING'}
+                  </div>
+                  <div className="text-[13px] font-bold text-[var(--text-primary)]">
                     {latestSession.face_score !== null
-                      ? `${faceScoreVal.toFixed(2)} (${latestSession.liveness?.toUpperCase()})`
-                      : 'AWAITING SCAN'}
-                  </span>
+                      ? `${Math.round(faceScoreVal * 100)}% Match`
+                      : 'Awaiting Scan'}
+                  </div>
+                  {latestSession.status === 'ACTIVE' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void runAction(async () => {
+                          const res = await verificationApi.triggerFaceScan(
+                            token,
+                            latestSession.session_id,
+                          );
+                          setStatusMsg(
+                            res.sent_to_worker
+                              ? 'Face scan requested from ML worker.'
+                              : 'Kiosk prompted; ML offline (use Simulator to inject face result).',
+                          );
+                        })
+                      }
+                      className="mt-1 text-[10px] font-semibold text-[#0F2440] dark:text-blue-300 hover:underline"
+                    >
+                      Trigger Face Scan →
+                    </button>
+                  )}
                 </div>
-                <div className="w-full h-1.5 bg-[var(--bg-recessed)]">
-                  <div
-                    className={`h-full transition-all ${
-                      latestSession.liveness === 'fail' ? 'bg-[#991B1B]' : 'bg-[#166534]'
-                    }`}
-                    style={{ width: `${Math.max(0, Math.min(100, Math.round(faceScoreVal * 100)))}%` }}
-                  />
-                </div>
-                {latestSession.status === 'ACTIVE' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void runAction(async () => {
-                        const res = await verificationApi.triggerFaceScan(
-                          token,
-                          latestSession.session_id,
-                        );
-                        setStatusMsg(
-                          res.sent_to_worker
-                            ? 'Face scan command sent to ML worker.'
-                            : 'Kiosk prompted; ML worker offline (use Demo Simulator above to inject face result).',
-                        );
-                      })
-                    }
-                    className="h-7 px-2.5 text-[10.5px] font-semibold uppercase tracking-[0.05em] bg-[var(--bg-canvas)] border border-[var(--border-strong)] rounded-[2px] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]"
-                  >
-                    Trigger Face Scan
-                  </button>
-                )}
               </div>
 
-              <div className="pt-1 space-y-2">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
-                    <Fingerprint className="w-3.5 h-3.5" />
-                    Fingerprint (Y/N Simulator)
-                  </span>
-                  <span className="font-mono-tech font-semibold text-[var(--text-primary)]">
-                    {latestSession.fp_passed === null
-                      ? 'PENDING'
-                      : latestSession.fp_passed === 1
-                        ? `PASS (${latestSession.fp_method})`
-                        : `FAIL (${latestSession.fp_method})`}
-                  </span>
+              <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-9 h-9 rounded-[5px] border border-[#A7F3D0] bg-[#ECFDF5] dark:bg-emerald-950/40 dark:border-emerald-800 flex items-center justify-center shrink-0">
+                    <Fingerprint className="w-5 h-5 text-[#147A58] dark:text-emerald-300" />
+                  </div>
+                  <div className="text-[10.5px]">
+                    <div className="font-semibold text-[var(--text-primary)]">
+                      Fingerprint Sensor
+                    </div>
+                    <div className="font-mono-tech text-[10px] text-[var(--text-muted)]">
+                      {latestSession.fp_passed === null
+                        ? 'Awaiting Y/N'
+                        : latestSession.fp_passed === 1
+                          ? `Verified (${latestSession.fp_method})`
+                          : `Failed (${latestSession.fp_method})`}
+                    </div>
+                  </div>
                 </div>
+
                 {latestSession.status === 'ACTIVE' && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex gap-1.5">
                     <button
                       type="button"
                       onClick={() =>
@@ -463,10 +417,10 @@ export function VerificationConsole() {
                             true,
                             'simulated',
                           );
-                          setStatusMsg('Fingerprint recorded: PASS (SIMULATED).');
+                          setStatusMsg('Fingerprint PASS (SIMULATED).');
                         })
                       }
-                      className="flex-1 h-8 text-[11px] font-semibold uppercase tracking-[0.05em] bg-[#166534] hover:bg-[#14532D] text-white rounded-[2px]"
+                      className="flex-1 h-7 rounded-[4px] bg-[#147A58] hover:bg-[#0F6146] text-white text-[10.5px] font-semibold"
                     >
                       YES (Pass)
                     </button>
@@ -480,133 +434,139 @@ export function VerificationConsole() {
                             false,
                             'simulated',
                           );
-                          setStatusMsg('Fingerprint recorded: FAIL (SIMULATED).');
+                          setStatusMsg('Fingerprint FAIL (SIMULATED).');
                         })
                       }
-                      className="flex-1 h-8 text-[11px] font-semibold uppercase tracking-[0.05em] bg-[var(--bg-surface)] hover:bg-[#FEF2F2] text-[#991B1B] border border-[#991B1B] rounded-[2px] dark:hover:bg-red-950/40"
+                      className="flex-1 h-7 rounded-[4px] border border-[#B91C1C] text-[#B91C1C] hover:bg-[#FEF2F2] text-[10.5px] font-semibold dark:text-red-300 dark:border-red-700"
                     >
                       NO (Fail)
                     </button>
                   </div>
                 )}
               </div>
-
-              {latestSession.status === 'ACTIVE' && (
-                <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
-                  <div className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      disabled={latestSession.retries_face >= 3}
-                      onClick={() =>
-                        void runAction(async () => {
-                          await verificationApi.retryModality(
-                            token,
-                            latestSession.session_id,
-                            'face',
-                          );
-                          setStatusMsg('Face scan reset for retry.');
-                        })
-                      }
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-40"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      Retry Face ({latestSession.retries_face}/3)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void runAction(async () => {
-                          await verificationApi.requestFallback(
-                            token,
-                            latestSession.session_id,
-                            fallbackReason,
-                          );
-                          setStatusMsg('Manual fallback requested for Presiding co-approval.');
-                        })
-                      }
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent-brass)] hover:underline"
-                    >
-                      <FileWarning className="w-3 h-3" />
-                      Request Manual Fallback
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    value={fallbackReason}
-                    onChange={(e) => setFallbackReason(e.target.value)}
-                    placeholder="Manual fallback reason"
-                    className="w-full h-7 px-2 text-[11px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-muted)]"
-                  />
-                </div>
-              )}
             </div>
 
-            {/* STREAM B: ML Re-ID (Advisory Only) */}
-            <div className="p-4 space-y-3 flex flex-col justify-between bg-[var(--bg-canvas)]/60">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                    Stream B · ML Re-ID
+            {/* Stream B */}
+            <div className="rounded-[6px] border border-[var(--border-hairline)] p-3 flex flex-col justify-between bg-[var(--bg-recessed)]/50">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[10.5px] font-bold text-[var(--text-primary)]">
+                    Stream B (ML Re-ID)
                   </span>
-                  <StatusTag tone="amber">Advisory Only</StatusTag>
+                  <StatusTag tone="amber">Advisory</StatusTag>
                 </div>
 
-                <div className="space-y-1.5 text-[11px]">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Track State</span>
-                    <span className="font-mono-tech font-semibold text-[var(--text-primary)]">
-                      {sessionTrack?.state ?? 'UNLINKED'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Cross-Cam Similarity</span>
-                    <span className="font-mono-tech font-semibold text-[var(--text-primary)]">
-                      {lastSightingForTrack ? lastSightingForTrack.similarity.toFixed(2) : '—'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-muted)]">Last Fusion Outcome</span>
-                    <span className="font-mono-tech font-semibold text-[var(--text-primary)]">
-                      {lastFusion && lastFusion.session_id === latestSession.session_id
-                        ? `${lastFusion.bio_outcome} → ${lastFusion.decision}`
-                        : latestSession.status}
-                    </span>
-                  </div>
+                <div className="font-mono-tech text-[11px] font-semibold text-[var(--text-primary)]">
+                  Track {latestSession.track_id ?? '—'}
                 </div>
 
-                {sessionBooth && (
-                  <div className="p-2.5 bg-[#F0FDF4] border border-[#BBF7D0] flex items-center gap-2 text-[11px] text-[#166534] font-mono-tech dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300">
-                    <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                    BOOTH {sessionBooth.booth_id.toUpperCase()} · {sessionBooth.status}
-                  </div>
-                )}
+                <div className="space-y-1 text-[10.5px] font-mono-tech text-[var(--text-muted)]">
+                  <div>→ {sessionTrack?.last_camera_id ?? latestSession.camera_id ?? 'cam-face'}</div>
+                  <div>→ STATE: {sessionTrack?.state ?? 'QUEUE'}</div>
+                </div>
               </div>
 
-              <div className="pt-2.5 border-t border-[var(--border-hairline)] font-mono-tech text-[10px] font-semibold tracking-[0.06em] text-[#B45309] dark:text-amber-300 uppercase">
-                RULE: Re-ID cannot block alone.
+              <div className="pt-2 border-t border-[var(--border-hairline)] space-y-1">
+                <div className="text-[10.5px] text-[var(--text-muted)]">
+                  Similarity:{' '}
+                  <strong className="font-mono-tech text-[#147A58] dark:text-emerald-300">
+                    {lastSightingForTrack
+                      ? `${(lastSightingForTrack.similarity * 100).toFixed(1)}%`
+                      : 'N/A'}
+                  </strong>
+                </div>
+                <div className="text-[9.5px] font-mono-tech text-[#B45309] dark:text-amber-300 uppercase">
+                  Cannot auto-block alone
+                </div>
               </div>
             </div>
           </div>
-        </section>
+
+          {/* Fusion Result Strip */}
+          <div
+            className={`px-3 py-2.5 rounded-[6px] border text-[11px] font-mono-tech space-y-0.5 ${
+              latestSession.status === 'DENIED'
+                ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C] dark:bg-red-950/40 dark:border-red-800 dark:text-red-300'
+                : latestSession.status === 'COMPLETED'
+                  ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#147A58] dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
+                  : 'bg-[var(--bg-recessed)] border-[var(--border-hairline)] text-[var(--text-primary)]'
+            }`}
+          >
+            <div className="font-semibold">
+              FUSION RESULT:{' '}
+              {lastFusion && lastFusion.session_id === latestSession.session_id
+                ? `${lastFusion.bio_outcome} · ${lastFusion.decision}`
+                : latestSession.status}
+            </div>
+            <div>
+              VOTED CHECK:{' '}
+              {sessionVoter?.voted ? 'TRUE (ALREADY VOTED)' : 'FALSE (NOT VOTED)'}
+            </div>
+          </div>
+
+          {sessionBooth && (
+            <div className="w-full h-9 rounded-[6px] bg-[var(--accent-primary)] text-[var(--accent-primary-fg)] text-[11px] font-semibold uppercase tracking-[0.06em] flex items-center justify-center gap-2">
+              <KeyRound className="w-3.5 h-3.5" />
+              BOOTH {sessionBooth.booth_id.toUpperCase()} · {sessionBooth.status}
+            </div>
+          )}
+
+          {latestSession.status === 'ACTIVE' && (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={latestSession.retries_face >= 3}
+                  onClick={() =>
+                    void runAction(async () => {
+                      await verificationApi.retryModality(token, latestSession.session_id, 'face');
+                      setStatusMsg('Face scan reset for retry.');
+                    })
+                  }
+                  className="h-8 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[10.5px] font-semibold uppercase inline-flex items-center justify-center gap-1 disabled:opacity-40"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Retry ({latestSession.retries_face}/3)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void runAction(async () => {
+                      await verificationApi.requestFallback(
+                        token,
+                        latestSession.session_id,
+                        fallbackReason,
+                      );
+                      setStatusMsg('Manual fallback requested for Presiding approval.');
+                    })
+                  }
+                  className="h-8 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[10.5px] font-semibold uppercase"
+                >
+                  Manual Override
+                </button>
+              </div>
+              <input
+                type="text"
+                value={fallbackReason}
+                onChange={(e) => setFallbackReason(e.target.value)}
+                placeholder="Fallback verification reason"
+                className="w-full h-7 px-2 text-[11px] bg-[var(--bg-recessed)] border border-[var(--border-hairline)] rounded-[4px] text-[var(--text-muted)]"
+              />
+            </div>
+          )}
+        </>
       ) : (
-        <div className="px-5 py-4 bg-[var(--bg-canvas)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-          <span>
-            No active verification dossier. Click{' '}
-            <strong className="text-[var(--text-primary)]">Start Session</strong> or open{' '}
-            <strong className="text-[var(--text-primary)]">Demo Simulator</strong>.
-          </span>
-          <StatusTag tone="slate" mono>
-            STANDBY
-          </StatusTag>
+        <div className="p-4 rounded-[6px] border border-dashed border-[var(--border-strong)] text-center text-[12px] text-[var(--text-muted)]">
+          Select a voter above and click <strong>Start Verification Session</strong>.
         </div>
       )}
 
       {(statusMsg || errorMsg) && (
         <div
-          className={`px-5 py-2.5 text-[11.5px] flex items-center justify-between ${
+          className={`px-3 py-2 rounded-[5px] text-[11px] flex items-center justify-between ${
             errorMsg
-              ? 'bg-[#FEF2F2] text-[#991B1B] dark:bg-red-950/40 dark:text-red-300'
-              : 'bg-[#FEFCE8] text-[#7C5410] dark:bg-amber-950/40 dark:text-amber-200'
+              ? 'bg-[#FEF2F2] text-[#B91C1C] dark:bg-red-950/40 dark:text-red-300'
+              : 'bg-[#ECFDF5] text-[#147A58] dark:bg-emerald-950/40 dark:text-emerald-300'
           }`}
         >
           <span>{errorMsg ?? statusMsg}</span>
@@ -626,16 +586,16 @@ export function VerificationConsole() {
       {showEnrollModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[#0B1F3A]/40"
+            className="fixed inset-0 bg-[#0F2440]/40"
             onClick={() => setShowEnrollModal(false)}
           />
           <form
             onSubmit={(e) => void handleEnrollSubmit(e)}
-            className="relative z-10 w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-xl"
+            className="relative z-10 w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[8px] shadow-xl overflow-hidden"
           >
             <div className="px-5 py-3.5 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)] flex items-center justify-between">
-              <h3 className="font-serif-editorial text-[16px] font-semibold text-[var(--text-primary)]">
-                Official Volunteer Registration
+              <h3 className="text-[14px] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+                Volunteer Enrollment
               </h3>
               <button
                 type="button"
@@ -647,7 +607,7 @@ export function VerificationConsole() {
             </div>
             <div className="p-5 space-y-4">
               <div className="space-y-1">
-                <label className="block font-mono-tech text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                <label className="block font-mono-tech text-[10px] uppercase text-[var(--text-muted)]">
                   Volunteer ID
                 </label>
                 <input
@@ -656,12 +616,12 @@ export function VerificationConsole() {
                   value={enrollVoterId}
                   onChange={(e) => setEnrollVoterId(e.target.value)}
                   placeholder="e.g., V1004"
-                  className="w-full h-9 px-3 text-[12px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                  className="w-full h-9 px-3 text-[12px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[5px]"
                 />
               </div>
               <div className="space-y-1">
-                <label className="block font-mono-tech text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                  Full Name / Label
+                <label className="block font-mono-tech text-[10px] uppercase text-[var(--text-muted)]">
+                  Full Name
                 </label>
                 <input
                   type="text"
@@ -669,25 +629,25 @@ export function VerificationConsole() {
                   value={enrollName}
                   onChange={(e) => setEnrollName(e.target.value)}
                   placeholder="e.g., Volunteer Delta"
-                  className="w-full h-9 px-3 text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                  className="w-full h-9 px-3 text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[5px]"
                 />
               </div>
-              <p className="text-[11px] text-[var(--text-muted)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-2.5">
-                Only AES-256-GCM encrypted biometric embeddings are retained temporarily in the
-                Verification Zone; raw images are discarded.
+              <p className="text-[11px] text-[var(--text-muted)] bg-[var(--bg-recessed)] border border-[var(--border-hairline)] rounded-[5px] p-2.5">
+                Only AES-256-GCM encrypted face embeddings are stored temporarily; raw frames are
+                discarded after enrollment.
               </p>
             </div>
             <div className="px-5 py-3 bg-[var(--bg-recessed)] border-t border-[var(--border-hairline)] flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowEnrollModal(false)}
-                className="h-8 px-3 text-[11px] font-medium text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[2px]"
+                className="h-8 px-3 text-[11px] font-medium text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[5px]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="h-8 px-4 text-[11px] font-semibold text-[var(--accent-primary-fg)] bg-[var(--accent-primary)] rounded-[2px] hover:bg-[var(--accent-primary-hover)]"
+                className="h-8 px-4 text-[11px] font-semibold text-[var(--accent-primary-fg)] bg-[var(--accent-primary)] rounded-[5px]"
               >
                 Register Volunteer
               </button>
@@ -695,6 +655,6 @@ export function VerificationConsole() {
           </form>
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Camera, Lock, MonitorCheck, Shield, UserCheck, Vote } from 'lucide-react';
 import {
   CivicFooter,
-  CivicTopRule,
   StatusTag,
   ThemeToggle,
   TrinetraEmblem,
@@ -13,7 +12,7 @@ const TERMINALS = [
     to: '/officer',
     code: 'TERM-01',
     title: 'Polling Officer Console',
-    desc: 'Voter lookup, biometric verification dossier, Y/N fingerprint simulator, live track register & alerts.',
+    desc: 'Voter lookup, biometric verification dossier, Y/N fingerprint simulator, live track registry & anomaly feed.',
     icon: UserCheck,
     zone: 'Verification Zone',
     tone: 'navy' as const,
@@ -21,8 +20,8 @@ const TERMINALS = [
   {
     to: '/presiding',
     code: 'TERM-02',
-    title: 'Presiding Officer Console',
-    desc: 'Manual fallback co-approval, Camera Manager, supervised token resets, audit ledger & end-of-day wipe.',
+    title: 'Presiding Officer Command Center',
+    desc: 'KPI telemetry, manual fallback co-approval, Camera Registry, supervised token resets, audit log & end-of-day purge.',
     icon: Shield,
     zone: 'Verification Zone',
     tone: 'brass' as const,
@@ -59,20 +58,20 @@ const TERMINALS = [
 export function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <CivicTopRule />
-
       <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <TrinetraEmblem size={32} />
+            <TrinetraEmblem size={38} />
             <div>
               <div className="flex items-center gap-2.5">
-                <span className="text-[16px] font-bold tracking-[0.16em] uppercase">TRINETRA</span>
+                <span className="text-[16px] font-bold tracking-[0.08em] uppercase">
+                  TRINETRA · MULTI-BIOMETRIC VOTING SYSTEM
+                </span>
                 <StatusTag tone="navy" mono>
-                  PS-042 · PROTOTYPE
+                  PS-042
                 </StatusTag>
               </div>
-              <div className="font-serif-editorial text-[13px] text-[var(--text-muted)]">
+              <div className="text-[11.5px] text-[var(--text-muted)]">
                 Evidence-Fusion Biometric Verification &amp; Anonymous Ballot Infrastructure
               </div>
             </div>
@@ -88,14 +87,14 @@ export function HomePage() {
             TWO-ZONE ARCHITECTURAL SEPARATION: VERIFICATION (:4000) ⇄ SINGLE-USE TOKEN ⇄ BALLOT
             (:4001)
           </span>
-          <span className="text-[#166534] dark:text-emerald-300 font-semibold">
+          <span className="text-[#147A58] dark:text-emerald-300 font-semibold">
             NO IDENTITY JOIN POSSIBLE
           </span>
         </div>
       </div>
 
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 py-10">
-        <div className="mb-8 border-b border-[var(--border-hairline)] pb-6">
+        <div className="mb-8">
           <div className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--accent-brass)]">
             Station Terminal Directory
           </div>
@@ -109,14 +108,14 @@ export function HomePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border-t border-l border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {TERMINALS.map((t) => {
             const Icon = t.icon;
             return (
               <Link
                 key={t.to}
                 to={t.to}
-                className="group p-6 border-r border-b border-[var(--border-hairline)] flex flex-col justify-between hover:bg-[var(--bg-hover)] transition-colors"
+                className="group bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5 flex flex-col justify-between hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] transition-colors"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-4">
@@ -129,21 +128,21 @@ export function HomePage() {
                   </div>
 
                   <div className="flex items-start gap-3">
-                    <div className="p-2 border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] shrink-0">
+                    <div className="p-2.5 rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-recessed)] text-[var(--text-primary)] shrink-0">
                       <Icon className="w-5 h-5" />
                     </div>
                     <div>
-                      <h2 className="font-serif-editorial text-[17px] font-semibold text-[var(--text-primary)] group-hover:underline">
+                      <h2 className="text-[15px] font-bold text-[var(--text-primary)] group-hover:underline">
                         {t.title}
                       </h2>
-                      <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--text-muted)]">
+                      <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-muted)]">
                         {t.desc}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-6 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between font-mono-tech text-[11px] font-semibold text-[var(--text-primary)]">
+                <div className="mt-5 pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between font-mono-tech text-[11px] font-semibold text-[var(--text-primary)]">
                   <span>OPEN {t.to.toUpperCase()}</span>
                   <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
                 </div>

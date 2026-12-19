@@ -1,19 +1,17 @@
 import { useState } from 'react';
-import { Download, KeyRound, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Download, RotateCcw, Trash2, X } from 'lucide-react';
 import { verificationApi } from '../lib/verificationApi';
 import { useTrinetraStore } from '../store/useTrinetraStore';
 import { StatusTag } from './CivicChrome';
 
-export function PresidingControls() {
+export function PresidingOverviewCard() {
   const token = useTrinetraStore((s) => s.token);
   const sessions = useTrinetraStore((s) => s.sessions);
   const booths = useTrinetraStore((s) => s.booths);
-  const audit = useTrinetraStore((s) => s.audit);
   const refreshAll = useTrinetraStore((s) => s.refreshAll);
 
-  const [wipePassword, setWipePassword] = useState('');
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
   const awaitingFallback = sessions.filter((s) => s.status === 'AWAITING_FALLBACK');
   const resettableSessions = sessions.filter(
@@ -21,17 +19,213 @@ export function PresidingControls() {
   );
 
   const act = async (fn: () => Promise<void>) => {
-    setStatusMsg(null);
-    setErrorMsg(null);
+    setMsg(null);
+    setErr(null);
     try {
       await fn();
       await refreshAll();
-    } catch (err) {
-      setErrorMsg((err as Error).message);
+    } catch (e) {
+      setErr((e as Error).message);
     }
   };
 
-  const downloadAuditCsv = async () => {
+  return (
+    <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 space-y-3">
+      <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-primary)]">
+        Presiding Overview &amp; Co-Approvals
+      </h2>
+
+      {awaitingFallback.length === 0 ? (
+        <div className="p-3 rounded-[6px] bg-[var(--bg-recessed)] border border-[var(--border-hairline)] text-[11.5px] text-[var(--text-muted)]">
+          No pending manual fallback co-approvals.
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {awaitingFallback.map((s) => (
+            <div
+              key={s.session_id}
+              className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-950/30 dark:border-amber-800 p-3 space-y-2"
+            >
+              <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-[#B45309] dark:text-amber-300">
+                <span className="w-2 h-2 rounded-full bg-[#B91C1C]" />
+                PENDING MANUAL FALLBACK CO-APPROVAL
+              </div>
+              <div className="text-[11.5px] font-semibold text-[var(--text-primary)]">
+                ID: {s.voter_id} · Track {s.track_id ?? '—'}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                Reason: {s.fallback_reason ?? 'Biometric fallback requested'} (by{' '}
+                {s.requested_by ?? 'officer'})
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void act(async () => {
+                      if (!token) return;
+                      await verificationApi.approveFallback(token, s.session_id, true);
+                      setMsg(`Co-approved override for ${s.voter_id}.`);
+                    })
+                  }
+                  className="h-8 rounded-[5px] bg-[#147A58] hover:bg-[#0F6146] text-white text-[10.5px] font-semibold uppercase"
+                >
+                  Co-Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void act(async () => {
+                      if (!token) return;
+                      await verificationApi.approveFallback(token, s.session_id, false);
+                      setMsg(`Rejected override for ${s.voter_id}.`);
+                    })
+                  }
+                  className="h-8 rounded-[5px] bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[10.5px] font-semibold uppercase text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                >
+                  Deny Entry
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {booths.length > 0 && (
+        <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2">
+          <div className="font-mono-tech text-[10px] font-semibold uppercase text-[var(--text-muted)]">
+            Supervised Booth Token Reset
+          </div>
+          {booths.map((b) => {
+            const matching = resettableSessions.find((s) => s.voter_id === b.voter_id);
+            return (
+              <div
+                key={b.booth_id}
+                className="flex items-center justify-between text-[11px] bg-[var(--bg-recessed)] px-2.5 py-1.5 rounded-[5px]"
+              >
+                <span className="font-mono-tech">
+                  {b.booth_id} · {b.voter_id}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <StatusTag
+                    tone={b.status === 'CAST' ? 'forest' : b.status === 'ARMED' ? 'navy' : 'amber'}
+                    mono
+                  >
+                    {b.status}
+                  </StatusTag>
+                  {b.status !== 'CAST' && matching && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void act(async () => {
+                          if (!token) return;
+                          const res = await verificationApi.resetBoothToken(
+                            token,
+                            matching.session_id,
+                          );
+                          setMsg(`Reissued token for ${res.booth_id}.`);
+                        })
+                      }
+                      className="h-6 px-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[10px] font-semibold inline-flex items-center gap-1"
+                    >
+                      <RotateCcw className="w-2.5 h-2.5" /> Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {(msg || err) && (
+        <div className="flex items-center justify-between text-[11px] text-[#147A58] dark:text-emerald-300">
+          <span>{err ?? msg}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setMsg(null);
+              setErr(null);
+            }}
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function GovernanceControlCard() {
+  const token = useTrinetraStore((s) => s.token);
+  const refreshAll = useTrinetraStore((s) => s.refreshAll);
+
+  const [password, setPassword] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const handleWipe = async () => {
+    if (!token || !password) return;
+    setMsg(null);
+    setErr(null);
+    try {
+      const res = await verificationApi.endOfDayWipe(token, password);
+      setPassword('');
+      setMsg(res.message);
+      await refreshAll();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  return (
+    <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-4 space-y-3">
+      <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-primary)]">
+        Governance &amp; Session Control
+      </h2>
+
+      <div className="flex items-center gap-2 text-[11.5px] font-semibold text-[#147A58] dark:text-emerald-300">
+        <span className="w-2 h-2 rounded-full bg-[#147A58]" />
+        ACTIVE POLLING SESSION
+      </div>
+
+      <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2]/60 dark:bg-red-950/25 dark:border-red-800 p-3 space-y-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#B91C1C] dark:text-red-300">
+          <Trash2 className="w-3.5 h-3.5" />
+          END-OF-DAY DATA PURGE
+        </div>
+        <p className="text-[10.5px] text-[var(--text-secondary)] leading-relaxed">
+          Deletes voter templates, track links &amp; temp logs from{' '}
+          <code className="font-mono-tech">verification.db</code> (<code>ballot.db</code> remains
+          intact).
+        </p>
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Confirm Presiding Password"
+          className="w-full h-8 px-2.5 text-[11.5px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[5px]"
+        />
+        <button
+          type="button"
+          disabled={!password}
+          onClick={() => void handleWipe()}
+          className="w-full h-8 rounded-[5px] bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[10.5px] font-semibold uppercase disabled:opacity-40"
+        >
+          Execute End-of-Day Purge
+        </button>
+      </div>
+
+      {msg && <div className="text-[11px] text-[#147A58] dark:text-emerald-300">{msg}</div>}
+      {err && <div className="text-[11px] text-[#B91C1C] dark:text-red-300">{err}</div>}
+    </section>
+  );
+}
+
+export function AuditLogCard() {
+  const token = useTrinetraStore((s) => s.token);
+  const audit = useTrinetraStore((s) => s.audit);
+
+  const downloadCsv = async () => {
     if (!token) return;
     const res = await fetch(verificationApi.exportAuditCsvUrl(), {
       headers: { Authorization: `Bearer ${token}` },
@@ -47,253 +241,52 @@ export function PresidingControls() {
   };
 
   return (
-    <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] divide-y divide-[var(--border-hairline)]">
-      {/* Row 1: Co-Approval + Booth Token Reset */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-hairline)]">
-        <section className="flex flex-col">
-          <div className="px-4 sm:px-5 py-3 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-brass)]" />
-              <h2 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
-                Manual Fallback Co-Approval
-              </h2>
-            </div>
-            <StatusTag tone={awaitingFallback.length > 0 ? 'amber' : 'slate'} mono>
-              {awaitingFallback.length} pending
-            </StatusTag>
-          </div>
-          <div className="p-4">
-            {awaitingFallback.length === 0 ? (
-              <p className="py-3 text-[12px] text-[var(--text-muted)]">
-                No sessions awaiting Presiding Officer co-approval.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {awaitingFallback.map((s) => (
-                  <div
-                    key={s.session_id}
-                    className="border border-[#FDE68A] border-l-[3px] border-l-[#B45309] bg-[#FFFBEB] dark:bg-amber-950/30 dark:border-amber-800 p-3 text-xs space-y-2"
-                  >
-                    <div className="font-mono-tech font-semibold text-[var(--text-primary)]">
-                      Voter {s.voter_id} · Track {s.track_id ?? '-'}
-                    </div>
-                    <div className="text-[var(--text-secondary)]">
-                      Reason: {s.fallback_reason ?? 'Biometric retries exhausted'} (requested by{' '}
-                      {s.requested_by ?? 'officer'})
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void act(async () => {
-                            if (!token) return;
-                            await verificationApi.approveFallback(token, s.session_id, true);
-                            setStatusMsg(`Manual override co-approved for ${s.voter_id}.`);
-                          })
-                        }
-                        className="h-7 px-3 bg-[#166534] hover:bg-[#14532D] text-white text-[10.5px] font-semibold uppercase rounded-[2px]"
-                      >
-                        Co-Approve Override
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void act(async () => {
-                            if (!token) return;
-                            await verificationApi.approveFallback(token, s.session_id, false);
-                            setStatusMsg(`Manual override rejected for ${s.voter_id}.`);
-                          })
-                        }
-                        className="h-7 px-3 bg-[var(--bg-surface)] text-[#991B1B] border border-[#991B1B] text-[10.5px] font-semibold uppercase rounded-[2px] hover:bg-[#FEF2F2]"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="flex flex-col">
-          <div className="px-4 sm:px-5 py-3 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <KeyRound className="w-3.5 h-3.5 text-[var(--text-primary)]" />
-              <h2 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
-                Booth Assignments &amp; Supervised Token Reset
-              </h2>
-            </div>
-            <StatusTag tone="navy" mono>
-              {booths.length} assigned
-            </StatusTag>
-          </div>
-          <div className="p-4">
-            {booths.length === 0 ? (
-              <p className="py-3 text-[12px] text-[var(--text-muted)]">
-                No booths currently armed or assigned.
-              </p>
-            ) : (
-              <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)]">
-                {booths.map((b) => {
-                  const matchingSession = resettableSessions.find(
-                    (s) => s.voter_id === b.voter_id,
-                  );
-                  return (
-                    <div
-                      key={b.booth_id}
-                      className="flex items-center justify-between px-3 py-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-mono-tech font-semibold text-[var(--text-primary)]">
-                          {b.booth_id}
-                        </span>
-                        <span className="font-mono-tech text-[var(--text-muted)]">
-                          {b.voter_id}
-                        </span>
-                        <StatusTag
-                          tone={b.status === 'CAST' ? 'forest' : b.status === 'ARMED' ? 'navy' : 'amber'}
-                          mono
-                        >
-                          {b.status}
-                        </StatusTag>
-                      </div>
-                      {b.status !== 'CAST' && matchingSession && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void act(async () => {
-                              if (!token) return;
-                              const res = await verificationApi.resetBoothToken(
-                                token,
-                                matchingSession.session_id,
-                              );
-                              setStatusMsg(`Fresh single-use token issued for ${res.booth_id}.`);
-                            })
-                          }
-                          className="h-7 px-2.5 inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase bg-[var(--bg-canvas)] border border-[var(--border-strong)] rounded-[2px] text-[var(--text-primary)] hover:bg-[var(--bg-recessed)]"
-                        >
-                          <RotateCcw className="w-3 h-3" /> Reset Token
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* Row 2: Append-Only Audit Ledger + End-of-Day Privacy Wipe */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-hairline)]">
-        <section className="lg:col-span-8 flex flex-col">
-          <div className="px-4 sm:px-5 py-3 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)] flex items-center justify-between">
-            <h2 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
-              Append-Only Audit Ledger (SQLite Immutable Triggers)
-            </h2>
-            <button
-              type="button"
-              onClick={() => void downloadAuditCsv()}
-              className="h-7 px-2.5 inline-flex items-center gap-1.5 text-[10.5px] font-medium bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-            >
-              <Download className="w-3 h-3" /> Export CSV
-            </button>
-          </div>
-
-          <div className="max-h-52 overflow-y-auto font-mono-tech text-[11px]">
-            {audit.length === 0 ? (
-              <div className="p-4 text-center text-[var(--text-muted)]">No audit entries yet.</div>
-            ) : (
-              <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-[var(--bg-canvas)] border-b border-[var(--border-hairline)] text-[10px] uppercase text-[var(--text-muted)]">
-                  <tr>
-                    <th className="px-3 py-1.5">#</th>
-                    <th className="px-3 py-1.5">Actor</th>
-                    <th className="px-3 py-1.5">Action</th>
-                    <th className="px-3 py-1.5">Detail</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {audit.slice(0, 50).map((row) => (
-                    <tr key={row.seq} className="hover:bg-[var(--bg-hover)]">
-                      <td className="px-3 py-1.5 text-[var(--text-muted)]">{row.seq}</td>
-                      <td className="px-3 py-1.5 font-semibold text-[var(--text-primary)]">
-                        {row.actor}
-                      </td>
-                      <td className="px-3 py-1.5 text-[var(--accent-brass)]">{row.action}</td>
-                      <td className="max-w-xs truncate px-3 py-1.5 text-[var(--text-muted)]">
-                        {row.detail ?? '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </section>
-
-        <section className="lg:col-span-4 p-4 sm:p-5 bg-[#FEF2F2]/60 dark:bg-red-950/20 flex flex-col justify-between space-y-3">
-          <div>
-            <div className="flex items-center gap-2 text-[#991B1B] dark:text-red-300">
-              <Trash2 className="w-4 h-4" />
-              <h2 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em]">
-                End-of-Day Privacy Wipe
-              </h2>
-            </div>
-            <p className="mt-1.5 text-[11.5px] text-[var(--text-secondary)] leading-relaxed">
-              Purges temporary <code className="font-mono-tech">track_voter_link</code>, tracks,
-              booth assignments, evidence, and templates, then runs{' '}
-              <code className="font-mono-tech">VACUUM</code>.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <input
-              type="password"
-              value={wipePassword}
-              onChange={(e) => setWipePassword(e.target.value)}
-              placeholder="Confirm Presiding Password"
-              className="w-full h-9 px-3 text-[12px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)]"
-            />
-            <button
-              type="button"
-              disabled={!wipePassword}
-              onClick={() =>
-                void act(async () => {
-                  if (!token) return;
-                  const res = await verificationApi.endOfDayWipe(token, wipePassword);
-                  setWipePassword('');
-                  setStatusMsg(res.message);
-                })
-              }
-              className="w-full h-9 bg-[#991B1B] hover:bg-[#7F1D1D] text-white text-[11px] font-semibold uppercase tracking-[0.06em] rounded-[2px] disabled:opacity-40"
-            >
-              Execute End-of-Day Wipe
-            </button>
-          </div>
-        </section>
-      </div>
-
-      {(statusMsg || errorMsg) && (
-        <div
-          className={`px-5 py-2.5 text-[11.5px] flex items-center justify-between ${
-            errorMsg
-              ? 'bg-[#FEF2F2] text-[#991B1B] dark:bg-red-950/40 dark:text-red-300'
-              : 'bg-[#FEFCE8] text-[#7C5410] dark:bg-amber-950/40 dark:text-amber-200'
-          }`}
+    <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+      <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between">
+        <h2 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-primary)]">
+          Append-Only Audit Log (Sequence Tracking)
+        </h2>
+        <button
+          type="button"
+          onClick={() => void downloadCsv()}
+          className="h-7 px-2.5 inline-flex items-center gap-1 rounded-[5px] border border-[var(--border-hairline)] bg-[var(--bg-recessed)] hover:bg-[var(--bg-hover)] text-[10.5px] font-semibold"
         >
-          <span>{errorMsg ?? statusMsg}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setStatusMsg(null);
-              setErrorMsg(null);
-            }}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-    </div>
+          <Download className="w-3 h-3" /> CSV
+        </button>
+      </div>
+
+      <div className="max-h-60 overflow-y-auto">
+        {audit.length === 0 ? (
+          <div className="p-6 text-center text-[11.5px] text-[var(--text-muted)]">
+            No audit events recorded yet.
+          </div>
+        ) : (
+          <table className="w-full text-left border-collapse">
+            <thead className="sticky top-0 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)]">
+              <tr className="text-[10px] font-semibold text-[var(--text-muted)]">
+                <th className="py-2 px-3">Timestamp</th>
+                <th className="py-2 px-3">Seq.</th>
+                <th className="py-2 px-3">Action</th>
+                <th className="py-2 px-3">Actor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-hairline)] text-[11px]">
+              {audit.slice(0, 40).map((row) => (
+                <tr key={row.seq} className="hover:bg-[var(--bg-hover)]">
+                  <td className="py-2 px-3 font-mono-tech text-[var(--text-muted)]">
+                    {new Date(row.ts_ms).toLocaleTimeString('en-IN', { hour12: false })}
+                  </td>
+                  <td className="py-2 px-3 font-mono-tech text-[var(--text-muted)]">#{row.seq}</td>
+                  <td className="py-2 px-3 text-[var(--text-primary)] font-medium truncate max-w-[140px]">
+                    {row.action}
+                  </td>
+                  <td className="py-2 px-3 font-mono-tech text-[var(--text-muted)]">{row.actor}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </section>
   );
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { verificationApi } from '../lib/verificationApi';
 import { useTrinetraStore } from '../store/useTrinetraStore';
-import { CivicFooter, CivicTopRule, ThemeToggle, TrinetraEmblem } from './CivicChrome';
+import { CivicFooter, ThemeToggle, TrinetraEmblem } from './CivicChrome';
 
 export function LoginCard({ title }: { title: string }) {
   const setAuth = useTrinetraStore((s) => s.setAuth);
@@ -28,13 +28,14 @@ export function LoginCard({ title }: { title: string }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <CivicTopRule />
-      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-14 flex items-center justify-between">
+      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-16 flex items-center justify-between">
         <Link to="/" className="flex items-center gap-3">
-          <TrinetraEmblem />
+          <TrinetraEmblem size={36} />
           <div>
-            <div className="text-[15px] font-bold tracking-[0.14em] uppercase">TRINETRA</div>
-            <div className="font-serif-editorial text-[12px] text-[var(--text-muted)]">
+            <div className="text-[15px] font-bold tracking-[0.08em] uppercase">
+              TRINETRA · MULTI-BIOMETRIC VOTING SYSTEM
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">
               Electoral Verification Zone · Credential Gate
             </div>
           </div>
@@ -43,7 +44,7 @@ export function LoginCard({ title }: { title: string }) {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-sm">
+        <div className="w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
           <div className="px-6 py-4 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)] flex items-center justify-between">
             <div>
               <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-brass)]">
@@ -66,7 +67,7 @@ export function LoginCard({ title }: { title: string }) {
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
                 placeholder="officer-1 or presiding-1"
-                className="w-full h-10 px-3 text-[13px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                className="w-full h-10 px-3 text-[13px] font-mono-tech bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                 required
               />
             </div>
@@ -80,13 +81,13 @@ export function LoginCard({ title }: { title: string }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter official credential"
-                className="w-full h-10 px-3 text-[13px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+                className="w-full h-10 px-3 text-[13px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[5px] text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
                 required
               />
             </div>
 
             {error && (
-              <div className="px-3 py-2 bg-[#FEF2F2] border border-[#FECACA] border-l-[3px] border-l-[#991B1B] text-[12px] text-[#991B1B] dark:bg-red-950/40 dark:border-red-800 dark:text-red-300">
+              <div className="px-3 py-2 rounded-[5px] bg-[#FEF2F2] border border-[#FECACA] text-[12px] text-[#B91C1C] dark:bg-red-950/40 dark:border-red-800 dark:text-red-300">
                 {error}
               </div>
             )}
@@ -94,7 +95,7 @@ export function LoginCard({ title }: { title: string }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-10 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[12px] font-semibold uppercase tracking-[0.08em] rounded-[2px] transition-colors disabled:opacity-50"
+              className="w-full h-10 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[12px] font-semibold uppercase tracking-[0.08em] rounded-[5px] transition-colors disabled:opacity-50"
             >
               {loading ? 'Authenticating...' : 'Authenticate & Enter Console'}
             </button>

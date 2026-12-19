@@ -12,7 +12,6 @@ import {
 import { VZ_WS_URL } from '../lib/env';
 import {
   CivicFooter,
-  CivicTopRule,
   StatusTag,
   ThemeToggle,
   TrinetraEmblem,
@@ -25,24 +24,24 @@ const STEP_ACCENT: Record<KioskStep, { border: string; iconBg: string; text: str
     text: 'text-[var(--text-primary)]',
   },
   LOOK_AT_CAMERA: {
-    border: 'border-[#0B1F3A] dark:border-[#D4A64A]',
-    iconBg: 'bg-[#0B1F3A] text-white dark:bg-[#D4A64A] dark:text-[#0B1220]',
-    text: 'text-[#0B1F3A] dark:text-[#E8EEF7]',
+    border: 'border-[#0F2440] dark:border-blue-400',
+    iconBg: 'bg-[#0F2440] text-white dark:bg-blue-600',
+    text: 'text-[#0F2440] dark:text-blue-200',
   },
   PLACE_FINGER: {
-    border: 'border-[#0B1F3A] dark:border-[#D4A64A]',
-    iconBg: 'bg-[#0B1F3A] text-white dark:bg-[#D4A64A] dark:text-[#0B1220]',
-    text: 'text-[#0B1F3A] dark:text-[#E8EEF7]',
+    border: 'border-[#0F2440] dark:border-blue-400',
+    iconBg: 'bg-[#0F2440] text-white dark:bg-blue-600',
+    text: 'text-[#0F2440] dark:text-blue-200',
   },
   PROCEED_TO_BOOTH: {
-    border: 'border-[#166534]',
-    iconBg: 'bg-[#166534] text-white',
-    text: 'text-[#166534] dark:text-emerald-300',
+    border: 'border-[#147A58]',
+    iconBg: 'bg-[#147A58] text-white',
+    text: 'text-[#147A58] dark:text-emerald-300',
   },
   THANK_YOU: {
-    border: 'border-[#166534]',
-    iconBg: 'bg-[#166534] text-white',
-    text: 'text-[#166534] dark:text-emerald-300',
+    border: 'border-[#147A58]',
+    iconBg: 'bg-[#147A58] text-white',
+    text: 'text-[#147A58] dark:text-emerald-300',
   },
   TRY_AGAIN: {
     border: 'border-[#B45309]',
@@ -50,9 +49,9 @@ const STEP_ACCENT: Record<KioskStep, { border: string; iconBg: string; text: str
     text: 'text-[#B45309] dark:text-amber-300',
   },
   WAIT_FOR_OFFICER: {
-    border: 'border-[#991B1B]',
-    iconBg: 'bg-[#991B1B] text-white',
-    text: 'text-[#991B1B] dark:text-red-300',
+    border: 'border-[#B91C1C]',
+    iconBg: 'bg-[#B91C1C] text-white',
+    text: 'text-[#B91C1C] dark:text-red-300',
   },
 };
 
@@ -121,16 +120,14 @@ export function KioskPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <CivicTopRule />
-
-      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-14 flex items-center justify-between">
+      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-16 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <TrinetraEmblem />
+          <TrinetraEmblem size={36} />
           <div>
-            <div className="text-[14px] font-bold tracking-[0.14em] uppercase">
-              TRINETRA · VOTER KIOSK
+            <div className="text-[14px] font-bold tracking-[0.08em] uppercase">
+              TRINETRA · VOTER GUIDANCE KIOSK
             </div>
-            <div className="font-serif-editorial text-[12px] text-[var(--text-muted)]">
+            <div className="text-[11px] text-[var(--text-muted)]">
               Station PS-042 · Privacy-Protected Guidance Display
             </div>
           </div>
@@ -145,13 +142,15 @@ export function KioskPage() {
 
       <main className="flex-1 flex items-center justify-center p-6">
         <div
-          className={`w-full max-w-3xl bg-[var(--bg-surface)] border-2 p-8 sm:p-14 text-center transition-colors ${theme.border}`}
+          className={`w-full max-w-3xl bg-[var(--bg-surface)] border-2 rounded-[10px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-8 sm:p-14 text-center transition-colors ${theme.border}`}
         >
           <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] mb-8">
             STEP · {step.replaceAll('_', ' ')}
           </div>
 
-          <div className={`mx-auto mb-8 inline-flex p-7 border border-[var(--border-hairline)] ${theme.iconBg}`}>
+          <div
+            className={`mx-auto mb-8 inline-flex p-7 rounded-[10px] border border-[var(--border-hairline)] ${theme.iconBg}`}
+          >
             <StepIcon step={step} />
           </div>
 

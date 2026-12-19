@@ -6,10 +6,10 @@ import { getTrackStateTone, StatusTag } from './CivicChrome';
 export function StateBoard() {
   const token = useTrinetraStore((s) => s.token);
   const tracks = useTrinetraStore((s) => s.tracks);
-  const sessions = useTrinetraStore((s) => s.sessions);
   const stateFilter = useTrinetraStore((s) => s.stateFilter);
   const setStateFilter = useTrinetraStore((s) => s.setStateFilter);
   const loadTrackIntoDesk = useTrinetraStore((s) => s.loadTrackIntoDesk);
+  const sessions = useTrinetraStore((s) => s.sessions);
   const refreshAll = useTrinetraStore((s) => s.refreshAll);
 
   const filtered = stateFilter ? tracks.filter((t) => t.state === stateFilter) : tracks;
@@ -21,45 +21,44 @@ export function StateBoard() {
   };
 
   return (
-    <section className="flex-1 flex flex-col bg-[var(--bg-surface)]">
-      <div className="px-4 sm:px-5 py-3 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)] flex items-center justify-between">
+    <section className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+      <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <h3 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
-            Active Track Register
+          <h3 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-primary)]">
+            Live Track Registry
           </h3>
           {stateFilter && (
             <button
               type="button"
               onClick={() => setStateFilter(null)}
-              className="font-mono-tech text-[10px] text-[#991B1B] dark:text-red-300 hover:underline"
+              className="font-mono-tech text-[10px] text-[#B91C1C] dark:text-red-300 hover:underline"
             >
-              [Clear filter: {stateFilter}]
+              [Clear: {stateFilter}]
             </button>
           )}
         </div>
         <span className="font-mono-tech text-[10px] text-[var(--text-muted)]">
-          {filtered.length} record(s)
+          {filtered.length} tracked
         </span>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="px-5 py-12 text-center text-[12px] text-[var(--text-muted)]">
-          Register empty. Active person tracks from cameras or sessions will be listed here.
+        <div className="px-4 py-8 text-center text-[11.5px] text-[var(--text-muted)]">
+          No tracks in register yet.
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto max-h-64 overflow-y-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                <th className="py-2 px-4">Track</th>
-                <th className="py-2 px-4">Voter ID</th>
-                <th className="py-2 px-4">Current State</th>
-                <th className="py-2 px-4">Last Camera</th>
-                <th className="py-2 px-4">Updated</th>
-                <th className="py-2 px-4 text-right">Action</th>
+            <thead className="sticky top-0 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)]">
+              <tr className="text-[10px] font-semibold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                <th className="py-2 px-3">Track ID</th>
+                <th className="py-2 px-3">Camera</th>
+                <th className="py-2 px-3">Time</th>
+                <th className="py-2 px-3">State</th>
+                <th className="py-2 px-3 text-right">Act</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-hairline)] text-[11.5px]">
+            <tbody className="divide-y divide-[var(--border-hairline)] text-[11px]">
               {filtered.map((t) => {
                 const linkedSession = sessions.find((s) => s.track_id === t.track_id);
                 const updatedText = t.last_seen_ms
@@ -68,50 +67,46 @@ export function StateBoard() {
 
                 return (
                   <tr key={t.track_id} className="hover:bg-[var(--bg-hover)]">
-                    <td className="py-2.5 px-4 font-mono-tech font-semibold text-[var(--text-primary)]">
+                    <td className="py-2 px-3 font-mono-tech font-semibold text-[var(--text-primary)]">
                       {t.track_id}
-                      <span className="ml-1.5 text-[10px] font-normal text-[var(--text-muted)]">
-                        v{t.version}
-                      </span>
                     </td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[var(--text-muted)]">
-                      {linkedSession?.voter_id ?? '—'}
+                    <td className="py-2 px-3 font-mono-tech text-[var(--text-muted)]">
+                      {t.last_camera_id ?? '—'}
                     </td>
-                    <td className="py-2.5 px-4">
+                    <td className="py-2 px-3 font-mono-tech text-[var(--text-muted)]">
+                      {updatedText}
+                    </td>
+                    <td className="py-2 px-3">
                       <StatusTag tone={getTrackStateTone(t.state)} mono>
                         {t.state}
                       </StatusTag>
                     </td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[var(--text-muted)]">
-                      {t.last_camera_id ?? '—'}
-                    </td>
-                    <td className="py-2.5 px-4 font-mono-tech text-[var(--text-muted)]">
-                      {updatedText}
-                    </td>
-                    <td className="py-2.5 px-4 text-right">
-                      <div className="inline-flex items-center gap-2">
+                    <td className="py-2 px-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
                         {t.state === 'FLAGGED' && (
                           <>
                             <button
                               type="button"
+                              title="Clear track"
                               onClick={() => void handleResolve(t.track_id, 'clear')}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0] rounded-[2px] hover:bg-emerald-100"
+                              className="text-[#147A58] hover:opacity-80"
                             >
-                              <CheckCircle2 className="w-3 h-3" /> Clear
+                              <CheckCircle2 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
+                              title="Deny track"
                               onClick={() => void handleResolve(t.track_id, 'deny')}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] rounded-[2px] hover:bg-red-100"
+                              className="text-[#B91C1C] hover:opacity-80"
                             >
-                              <XCircle className="w-3 h-3" /> Deny
+                              <XCircle className="w-3.5 h-3.5" />
                             </button>
                           </>
                         )}
                         <button
                           type="button"
                           onClick={() => loadTrackIntoDesk(t.track_id, linkedSession?.voter_id)}
-                          className="text-[11px] font-medium text-[var(--text-primary)] hover:underline"
+                          className="text-[10.5px] font-semibold text-[var(--text-primary)] hover:underline"
                         >
                           Load
                         </button>

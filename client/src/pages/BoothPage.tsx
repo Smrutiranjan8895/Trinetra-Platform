@@ -5,7 +5,6 @@ import { CheckCircle2, Lock, Vote } from 'lucide-react';
 import { boothApi } from '../lib/boothApi';
 import {
   CivicFooter,
-  CivicTopRule,
   StatusTag,
   ThemeToggle,
   TrinetraEmblem,
@@ -100,17 +99,15 @@ export function BoothPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <CivicTopRule />
-
-      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <TrinetraEmblem />
+          <TrinetraEmblem size={36} />
           <div>
-            <div className="text-[14px] font-bold tracking-[0.14em] uppercase">
-              TRINETRA · BALLOT UNIT
+            <div className="text-[14px] font-bold tracking-[0.08em] uppercase">
+              TRINETRA · ELECTRONIC BALLOT UNIT
             </div>
-            <div className="font-serif-editorial text-[12px] text-[var(--text-muted)]">
-              Isolated Electronic Ballot Zone (:4001)
+            <div className="text-[11px] text-[var(--text-muted)]">
+              Isolated Ballot Zone (:4001)
             </div>
           </div>
         </div>
@@ -123,7 +120,7 @@ export function BoothPage() {
               setBoothId(next);
               setSearchParams({ booth_id: next });
             }}
-            className="h-8 px-2 font-mono-tech text-[11px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px]"
+            className="h-7 px-2 font-mono-tech text-[11px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[5px]"
           >
             <option value="booth-1">booth-1</option>
             <option value="booth-2">booth-2</option>
@@ -135,16 +132,16 @@ export function BoothPage() {
         </div>
       </header>
 
-      <div className="bg-[#F0FDF4] dark:bg-emerald-950/30 border-b border-[#BBF7D0] dark:border-emerald-800 px-4 sm:px-6 py-1.5 text-[10.5px] font-mono-tech text-[#166534] dark:text-emerald-300 flex items-center justify-center gap-2">
+      <div className="bg-[#ECFDF5] dark:bg-emerald-950/30 border-b border-[#A7F3D0] dark:border-emerald-800 px-4 sm:px-6 py-1.5 text-[10.5px] font-mono-tech text-[#147A58] dark:text-emerald-300 flex items-center justify-center gap-2">
         <Lock className="w-3 h-3" />
         ZERO IDENTITY LINK · NO CAMERAS · SHUFFLED ENCRYPTED STORAGE · NO PER-PERSON TIMESTAMPS
       </div>
 
       <main className="flex-1 mx-auto flex w-full max-w-2xl flex-col justify-center px-4 py-10">
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] p-6 sm:p-8 shadow-sm">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
           {screen === 'STANDBY' && (
             <div className="py-12 text-center space-y-3">
-              <div className="mx-auto inline-flex p-5 border border-[var(--border-hairline)] bg-[var(--bg-recessed)]">
+              <div className="mx-auto inline-flex p-5 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-recessed)]">
                 <Vote className="w-12 h-12 text-[var(--text-muted)]" />
               </div>
               <h1 className="font-serif-editorial text-2xl font-semibold">Booth Standby</h1>
@@ -169,10 +166,10 @@ export function BoothPage() {
 
           {screen === 'CAST_DONE' && (
             <div className="py-12 text-center space-y-3">
-              <div className="mx-auto inline-flex p-5 border border-[#BBF7D0] bg-[#F0FDF4] text-[#166534] dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300">
+              <div className="mx-auto inline-flex p-5 rounded-[8px] border border-[#A7F3D0] bg-[#ECFDF5] text-[#147A58] dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300">
                 <CheckCircle2 className="w-14 h-14" />
               </div>
-              <h1 className="font-serif-editorial text-3xl font-semibold text-[#166534] dark:text-emerald-300">
+              <h1 className="font-serif-editorial text-3xl font-semibold text-[#147A58] dark:text-emerald-300">
                 Ballot Recorded Anonymously
               </h1>
               <p className="text-[13px] text-[var(--text-muted)] max-w-md mx-auto">
@@ -185,7 +182,7 @@ export function BoothPage() {
           {screen === 'ARMED' && (
             <div>
               <div className="border-b border-[var(--border-hairline)] pb-4">
-                <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.08em] text-[#166534] dark:text-emerald-300">
+                <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.08em] text-[#147A58] dark:text-emerald-300">
                   OFFICIAL ELECTRONIC BALLOT · {boothId.toUpperCase()}
                 </div>
                 <h1 className="font-serif-editorial text-2xl font-semibold mt-1">
@@ -193,7 +190,7 @@ export function BoothPage() {
                 </h1>
               </div>
 
-              <div className="mt-5 divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)]">
+              <div className="mt-5 divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-[6px] overflow-hidden">
                 {candidates.map((c, idx) => {
                   const selected = selectedChoice === c.id;
                   return (
@@ -203,7 +200,7 @@ export function BoothPage() {
                       onClick={() => setSelectedChoice(c.id)}
                       className={`flex w-full items-center justify-between p-4 text-left transition-colors ${
                         selected
-                          ? 'bg-[#F0FDF4] dark:bg-emerald-950/40'
+                          ? 'bg-[#ECFDF5] dark:bg-emerald-950/40'
                           : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
@@ -225,7 +222,7 @@ export function BoothPage() {
                         <span
                           className={`w-4 h-4 rounded-full border-2 ${
                             selected
-                              ? 'border-[#166534] bg-[#166534]'
+                              ? 'border-[#147A58] bg-[#147A58]'
                               : 'border-[var(--border-strong)]'
                           }`}
                         />
@@ -236,7 +233,7 @@ export function BoothPage() {
               </div>
 
               {error && (
-                <div className="mt-4 border border-[#FECACA] border-l-[3px] border-l-[#991B1B] bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#991B1B]">
+                <div className="mt-4 rounded-[5px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#B91C1C]">
                   {error}
                 </div>
               )}
@@ -245,7 +242,7 @@ export function BoothPage() {
                 type="button"
                 disabled={!selectedChoice || submitting}
                 onClick={() => void castVote()}
-                className="mt-6 w-full h-12 bg-[#166534] hover:bg-[#14532D] text-white text-sm font-semibold uppercase tracking-[0.08em] rounded-[2px] transition-colors disabled:opacity-40"
+                className="mt-6 w-full h-12 bg-[#147A58] hover:bg-[#0F6146] text-white text-sm font-semibold uppercase tracking-[0.08em] rounded-[6px] transition-colors disabled:opacity-40"
               >
                 {submitting ? 'Encrypting & Submitting...' : 'Confirm & Cast Anonymous Ballot'}
               </button>

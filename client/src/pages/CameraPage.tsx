@@ -3,7 +3,6 @@ import { Camera, CheckCircle2, RefreshCw, Wifi } from 'lucide-react';
 import { VZ_WS_URL } from '../lib/env';
 import {
   CivicFooter,
-  CivicTopRule,
   StatusTag,
   ThemeToggle,
   TrinetraEmblem,
@@ -151,16 +150,14 @@ export function CameraPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <CivicTopRule />
-
-      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-14 flex items-center justify-between">
+      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-16 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <TrinetraEmblem />
+          <TrinetraEmblem size={36} />
           <div>
-            <div className="text-[14px] font-bold tracking-[0.14em] uppercase">
+            <div className="text-[14px] font-bold tracking-[0.08em] uppercase">
               TRINETRA · OPTICAL NODE
             </div>
-            <div className="font-serif-editorial text-[12px] text-[var(--text-muted)]">
+            <div className="text-[11px] text-[var(--text-muted)]">
               Browser Camera Ingest Terminal
             </div>
           </div>
@@ -176,7 +173,7 @@ export function CameraPage() {
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-xl px-4 py-8">
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[8px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
           <div className="px-5 py-3.5 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)] flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Camera className="w-4 h-4 text-[var(--text-primary)]" />
@@ -199,7 +196,7 @@ export function CameraPage() {
                   type="text"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
-                  className="w-full h-9 px-3 text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px]"
+                  className="w-full h-9 px-3 text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[5px]"
                 />
               </div>
               <div className="space-y-1">
@@ -209,7 +206,7 @@ export function CameraPage() {
                 <select
                   value={facingMode}
                   onChange={(e) => setFacingMode(e.target.value as 'environment' | 'user')}
-                  className="w-full h-9 px-3 text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px]"
+                  className="w-full h-9 px-3 text-[12px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[5px]"
                 >
                   <option value="environment">Rear Camera</option>
                   <option value="user">Front / Selfie Camera</option>
@@ -217,13 +214,13 @@ export function CameraPage() {
               </div>
             </div>
 
-            <div className="overflow-hidden border border-[var(--border-hairline)] bg-[#0E1726]">
+            <div className="overflow-hidden rounded-[6px] border border-[var(--border-hairline)] bg-[#0E1726]">
               <video ref={videoRef} muted playsInline className="aspect-video w-full object-cover" />
               <canvas ref={canvasRef} className="hidden" />
             </div>
 
             {pairCode && phase === 'pairing' && (
-              <div className="border border-[#FDE68A] border-l-[3px] border-l-[#B45309] bg-[#FFFBEB] dark:bg-amber-950/40 dark:border-amber-800 p-4 text-center">
+              <div className="rounded-[6px] border border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-950/40 dark:border-amber-800 p-4 text-center">
                 <div className="font-mono-tech text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#B45309] dark:text-amber-300">
                   Present Pairing Code to Presiding Officer
                 </div>
@@ -237,7 +234,7 @@ export function CameraPage() {
             )}
 
             {cameraInfo && phase === 'streaming' && (
-              <div className="border border-[#BBF7D0] bg-[#F0FDF4] dark:bg-emerald-950/40 dark:border-emerald-800 p-3 flex items-center justify-between text-xs text-[#166534] dark:text-emerald-300">
+              <div className="rounded-[6px] border border-[#A7F3D0] bg-[#ECFDF5] dark:bg-emerald-950/40 dark:border-emerald-800 p-3 flex items-center justify-between text-xs text-[#147A58] dark:text-emerald-300">
                 <div className="flex items-center gap-2 font-mono-tech">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
@@ -250,7 +247,7 @@ export function CameraPage() {
             )}
 
             {error && (
-              <div className="border border-[#FECACA] border-l-[3px] border-l-[#991B1B] bg-[#FEF2F2] dark:bg-red-950/40 dark:border-red-800 p-3 text-xs text-[#991B1B] dark:text-red-300">
+              <div className="rounded-[6px] border border-[#FECACA] bg-[#FEF2F2] dark:bg-red-950/40 dark:border-red-800 p-3 text-xs text-[#B91C1C] dark:text-red-300">
                 {error}
               </div>
             )}
@@ -258,7 +255,7 @@ export function CameraPage() {
             <button
               type="button"
               onClick={() => void startCameraAndPair()}
-              className="w-full h-10 inline-flex items-center justify-center gap-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[12px] font-semibold uppercase tracking-[0.06em] rounded-[2px]"
+              className="w-full h-10 inline-flex items-center justify-center gap-2 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[12px] font-semibold uppercase tracking-[0.06em] rounded-[5px]"
             >
               <RefreshCw className="w-4 h-4" />
               {phase === 'idle' ? 'Start Camera & Generate Pairing Code' : 'Restart & Re-Pair'}
