@@ -113,6 +113,11 @@ export const ReidSightingSchema = z.object({
 });
 export type ReidSighting = z.infer<typeof ReidSightingSchema>;
 
+export const TrackCandidateSchema = z.object({
+  track_id: z.string().min(1),
+  area: z.number().nonnegative(),
+});
+
 export const FaceResultSchema = z.object({
   type: z.literal('face_result'),
   event_id: z.string().min(1),
@@ -123,6 +128,7 @@ export const FaceResultSchema = z.object({
   quality: z.number().min(0).max(1),
   duplicate_candidates: z.array(DuplicateCandidateSchema).default([]),
   track_id: z.string().min(1).optional(),
+  track_candidates: z.array(TrackCandidateSchema).default([]),
 });
 export type FaceResult = z.infer<typeof FaceResultSchema>;
 
@@ -183,6 +189,11 @@ export const SyncFaceGalleryCmdSchema = z.object({
 });
 export type SyncFaceGalleryCmd = z.infer<typeof SyncFaceGalleryCmdSchema>;
 
+export const ResetGalleryCmdSchema = z.object({
+  type: z.literal('reset_gallery'),
+});
+export type ResetGalleryCmd = z.infer<typeof ResetGalleryCmdSchema>;
+
 export const MlToNodeMessageSchema = z.discriminatedUnion('type', [
   ReidSightingSchema,
   FaceResultSchema,
@@ -196,6 +207,7 @@ export const NodeToMlMessageSchema = z.discriminatedUnion('type', [
   StartFaceScanCmdSchema,
   EnrollVoterCmdSchema,
   SyncFaceGalleryCmdSchema,
+  ResetGalleryCmdSchema,
 ]);
 export type NodeToMlMessage = z.infer<typeof NodeToMlMessageSchema>;
 

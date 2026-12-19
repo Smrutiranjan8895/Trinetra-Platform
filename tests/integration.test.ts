@@ -339,4 +339,77 @@ describe('Full Cross-Zone Integration (Verification + Ballot)', () => {
       await bz.close();
     }
   });
+
+  it('flags checkpoint bypass at VOTING_ENTRY and handles FACE_STATION track disambiguation', async () => {
+    const { vz } = await startTestCluster();
+
+    try {
+      const officerLogin = await request(vz.app)
+        .post('/auth/login')
+        .send({ user_id: 'officer-1', password: 'pass123' })
+        .expect(200);
+      const officerToken = officerLogin.body.token as string;
+
+      // Unverified P9 walks straight into VOTING_ENTRY -> FLAGGED (CHECKPOINT_BYPASS)
+      await request(vz.app)
+        .post('/dev/simulate/reid')
+        .set('Authorization', `Bearer ${officerToken}`)
+        .send({
+          type: 'reid_sighting',
+          event_id: 'reid-bypass-p9',
+          camera_id: 'cam-entry',
+          local_track_id: 9,
+          global_track_id: 'P9',
+          bbox: [10, 10, 80, 200],
+          similarity: 0.91,
+          quality: 0.88,
+          frame_ref: 'f_bypass9',
+        })
+        .expect(200);
+
+      expect(vz.db.getTrack('P9')?.state).toBe('FLAGGED');
+      expect(vz.db.listAlerts().some((a) => a.kind === 'CHECKPOINT_BYPASS')).toBe(true);
+
+      // Start session and simulate ambiguous FACE_STATION track candidates -> REVIEW alert + bind-track
+      const sessRes = await request(vz.app)
+        .post('/sessions')
+        .set('Authorization', `Bearer ${officerToken}`)
+        .send({ voter_id: 'V1001', track_id: 'P10', camera_id: 'cam-face' })
+        .expect(201);
+      const sessionId = sessRes.body.session.session_id as string;
+
+      await request(vz.app)
+        .post('/dev/simulate/face')
+        .set('Authorization', `Bearer ${officerToken}`)
+        .send({
+          type: 'face_result',
+          event_id: 'face-disambig-1',
+          session_id: sessionId,
+          claimed_voter_id: 'V1001',
+          face_score: 0.86,
+          liveness: 'pass',
+          quality: 0.9,
+          track_id: 'P10',
+          track_candidates: [
+            { track_id: 'P10', area: 2500 },
+            { track_id: 'P11', area: 2300 },
+          ],
+        })
+        .expect(200);
+
+      expect(
+        vz.db.listAlerts().some((a) => a.kind === 'TRACK_DISAMBIGUATION_REQUIRED'),
+      ).toBe(true);
+
+      const bindRes = await request(vz.app)
+        .post(`/sessions/${sessionId}/bind-track`)
+        .set('Authorization', `Bearer ${officerToken}`)
+        .send({ track_id: 'P11' })
+        .expect(200);
+      expect(bindRes.body.session.track_id).toBe('P11');
+      expect(vz.db.getLinkByTrack('P11')?.voter_id).toBe('V1001');
+    } finally {
+      await vz.close();
+    }
+  });
 });

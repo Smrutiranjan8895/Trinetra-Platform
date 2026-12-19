@@ -296,6 +296,28 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     }
   });
 
+  const BindTrackSchema = z.object({
+    track_id: z.string().min(1),
+  });
+
+  router.post('/sessions/:id/bind-track', auth, officerOrPresiding, (req, res) => {
+    const parsed = BindTrackSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid track_id', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      const session = deps.sessions.bindSessionTrack(
+        paramStr(req.params.id),
+        parsed.data.track_id,
+        req.authUser!.sub,
+      );
+      res.status(200).json({ session });
+    } catch (err) {
+      res.status(404).json({ error: (err as Error).message });
+    }
+  });
+
   // --- Cameras ---
   router.get('/cameras', auth, officerOrPresiding, (_req, res) => {
     res.status(200).json({
@@ -483,6 +505,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       return;
     }
     deps.db.wipeEndOfDay();
+    deps.wsHub.sendToWorker({ type: 'reset_gallery' });
     deps.audit.log(req.authUser!.sub, 'END_OF_DAY_WIPE', { status: 'completed' });
     res.status(200).json({ ok: true, message: 'Temporary identity links and embeddings wiped.' });
   });

@@ -118,11 +118,26 @@ export class SessionService {
     if (!session || session.status !== 'ACTIVE') return null;
 
     const maxDup = result.duplicate_candidates.reduce((m, c) => Math.max(m, c.score), 0);
+    if (result.track_candidates && result.track_candidates.length > 1) {
+      const alert = this.alerts.create({
+        level: 'REVIEW',
+        kind: 'TRACK_DISAMBIGUATION_REQUIRED',
+        trackId: result.track_id ?? session.track_id,
+      });
+      this.broadcaster.onAlertCreated(alert);
+    }
+
+    const nextTrackId = result.track_id ?? session.track_id;
+    if (nextTrackId) {
+      this.db.createTrackIfNotExists(nextTrackId, session.camera_id, Date.now(), 'QUEUE');
+      this.db.linkTrackToVoter(nextTrackId, session.voter_id, Date.now());
+    }
+
     const updated = this.db.updateSession(session.session_id, {
       face_score: result.face_score,
       liveness: result.liveness,
       duplicate_score: maxDup,
-      track_id: result.track_id ?? session.track_id,
+      track_id: nextTrackId,
       updated_ms: Date.now(),
     })!;
 
@@ -311,6 +326,24 @@ export class SessionService {
     });
     this.pushKiosk('PROCEED_TO_BOOTH');
     return completed;
+  }
+
+  bindSessionTrack(sessionId: string, trackId: string, actor: string): SessionRow {
+    const session = this.db.getSession(sessionId);
+    if (!session) throw new Error('Session not found');
+    const nowMs = Date.now();
+    this.db.createTrackIfNotExists(trackId, session.camera_id, nowMs, 'QUEUE');
+    this.db.linkTrackToVoter(trackId, session.voter_id, nowMs);
+    const updated = this.db.updateSession(sessionId, {
+      track_id: trackId,
+      updated_ms: nowMs,
+    })!;
+    this.audit.log(actor, 'SESSION_TRACK_BOUND', {
+      session_id: sessionId,
+      voter_id: session.voter_id,
+      track_id: trackId,
+    });
+    return updated;
   }
 
   private evaluateAndApplySession(session: SessionRow, actor: string): SessionRow {
