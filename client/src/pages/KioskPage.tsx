@@ -2,27 +2,62 @@ import { useEffect, useState } from 'react';
 import type { KioskMessagePayload, KioskStep, WsEnvelope } from '@trinetra/shared';
 import {
   AlertCircle,
+  ArrowRightCircle,
   Camera,
   CheckCircle2,
   Fingerprint,
   Hand,
   Hourglass,
-  ArrowRightCircle,
 } from 'lucide-react';
 import { VZ_WS_URL } from '../lib/env';
+import {
+  CivicFooter,
+  CivicTopRule,
+  StatusTag,
+  ThemeToggle,
+  TrinetraEmblem,
+} from '../components/CivicChrome';
 
-const STEP_STYLE: Record<KioskStep, { bg: string; accent: string }> = {
-  IDLE: { bg: 'bg-slate-950', accent: 'text-slate-300' },
-  LOOK_AT_CAMERA: { bg: 'bg-slate-950', accent: 'text-cyan-300' },
-  PLACE_FINGER: { bg: 'bg-slate-950', accent: 'text-indigo-300' },
-  PROCEED_TO_BOOTH: { bg: 'bg-emerald-950', accent: 'text-emerald-300' },
-  THANK_YOU: { bg: 'bg-emerald-950', accent: 'text-emerald-200' },
-  TRY_AGAIN: { bg: 'bg-amber-950', accent: 'text-amber-300' },
-  WAIT_FOR_OFFICER: { bg: 'bg-red-950', accent: 'text-red-200' },
+const STEP_ACCENT: Record<KioskStep, { border: string; iconBg: string; text: string }> = {
+  IDLE: {
+    border: 'border-[var(--border-hairline)]',
+    iconBg: 'bg-[var(--bg-recessed)] text-[var(--text-primary)]',
+    text: 'text-[var(--text-primary)]',
+  },
+  LOOK_AT_CAMERA: {
+    border: 'border-[#0B1F3A] dark:border-[#D4A64A]',
+    iconBg: 'bg-[#0B1F3A] text-white dark:bg-[#D4A64A] dark:text-[#0B1220]',
+    text: 'text-[#0B1F3A] dark:text-[#E8EEF7]',
+  },
+  PLACE_FINGER: {
+    border: 'border-[#0B1F3A] dark:border-[#D4A64A]',
+    iconBg: 'bg-[#0B1F3A] text-white dark:bg-[#D4A64A] dark:text-[#0B1220]',
+    text: 'text-[#0B1F3A] dark:text-[#E8EEF7]',
+  },
+  PROCEED_TO_BOOTH: {
+    border: 'border-[#166534]',
+    iconBg: 'bg-[#166534] text-white',
+    text: 'text-[#166534] dark:text-emerald-300',
+  },
+  THANK_YOU: {
+    border: 'border-[#166534]',
+    iconBg: 'bg-[#166534] text-white',
+    text: 'text-[#166534] dark:text-emerald-300',
+  },
+  TRY_AGAIN: {
+    border: 'border-[#B45309]',
+    iconBg: 'bg-[#B45309] text-white',
+    text: 'text-[#B45309] dark:text-amber-300',
+  },
+  WAIT_FOR_OFFICER: {
+    border: 'border-[#991B1B]',
+    iconBg: 'bg-[#991B1B] text-white',
+    text: 'text-[#991B1B] dark:text-red-300',
+  },
 };
 
 function StepIcon({ step }: { step: KioskStep }) {
-  const cls = 'h-24 w-24';
+  const cls = 'h-16 w-16 sm:h-20 sm:w-20';
   switch (step) {
     case 'LOOK_AT_CAMERA':
       return <Camera className={cls} />;
@@ -82,27 +117,58 @@ export function KioskPage() {
     };
   }, []);
 
-  const theme = STEP_STYLE[step];
+  const theme = STEP_ACCENT[step];
 
   return (
-    <div
-      className={`flex min-h-screen flex-col items-center justify-center px-6 text-center transition-colors duration-300 ${theme.bg}`}
-    >
-      <div className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-400">
-        Voter Kiosk · {connected ? 'Connected' : 'Connecting...'}
-      </div>
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <CivicTopRule />
 
-      <div className={`mb-8 rounded-full border border-white/15 bg-white/5 p-8 ${theme.accent}`}>
-        <StepIcon step={step} />
-      </div>
+      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-14 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <TrinetraEmblem />
+          <div>
+            <div className="text-[14px] font-bold tracking-[0.14em] uppercase">
+              TRINETRA · VOTER KIOSK
+            </div>
+            <div className="font-serif-editorial text-[12px] text-[var(--text-muted)]">
+              Station PS-042 · Privacy-Protected Guidance Display
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <StatusTag tone={connected ? 'forest' : 'amber'} mono>
+            {connected ? 'LIVE SYNC' : 'CONNECTING'}
+          </StatusTag>
+          <ThemeToggle />
+        </div>
+      </header>
 
-      <h1 className={`max-w-3xl text-3xl font-bold leading-snug sm:text-5xl ${theme.accent}`}>
-        {message}
-      </h1>
+      <main className="flex-1 flex items-center justify-center p-6">
+        <div
+          className={`w-full max-w-3xl bg-[var(--bg-surface)] border-2 p-8 sm:p-14 text-center transition-colors ${theme.border}`}
+        >
+          <div className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] mb-8">
+            STEP · {step.replaceAll('_', ' ')}
+          </div>
 
-      <p className="mt-8 text-lg text-slate-400">
-        Follow on-screen instructions. No personal data is displayed on this screen.
-      </p>
+          <div className={`mx-auto mb-8 inline-flex p-7 border border-[var(--border-hairline)] ${theme.iconBg}`}>
+            <StepIcon step={step} />
+          </div>
+
+          <h1
+            className={`font-serif-editorial text-3xl sm:text-5xl font-semibold leading-snug ${theme.text}`}
+          >
+            {message}
+          </h1>
+
+          <p className="mt-8 text-base sm:text-lg text-[var(--text-muted)]">
+            Please follow the instructions above. No biometric scores or voter identities are shown
+            on this display.
+          </p>
+        </div>
+      </main>
+
+      <CivicFooter zoneLabel="VOTER KIOSK TERMINAL" />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { UserRole, WsEnvelope } from '@trinetra/shared';
+import type { TrackState, UserRole, WsEnvelope } from '@trinetra/shared';
 import {
   verificationApi,
   type AlertSummary,
@@ -42,6 +42,9 @@ interface TrinetraState {
   pendingPairings: PendingPairingSummary[];
   audit: AuditEntry[];
   lastFusion: FusionSnapshot | null;
+  stateFilter: TrackState | null;
+  deskTrackId: string;
+  deskVoterId: string;
   recentSightings: Array<{
     camera_id: string;
     global_track_id: string;
@@ -51,6 +54,9 @@ interface TrinetraState {
   }>;
 
   setAuth: (token: string, userId: string, role: UserRole) => void;
+  setStateFilter: (state: TrackState | null) => void;
+  loadTrackIntoDesk: (trackId: string, voterId?: string) => void;
+  setDeskSelection: (voterId: string, trackId: string) => void;
   logout: () => void;
   refreshAll: () => Promise<void>;
   connectAdminWs: () => () => void;
@@ -86,12 +92,25 @@ export const useTrinetraStore = create<TrinetraState>((set, get) => ({
   pendingPairings: [],
   audit: [],
   lastFusion: null,
+  stateFilter: null,
+  deskTrackId: 'P1',
+  deskVoterId: 'V1001',
   recentSightings: [],
 
   setAuth: (token, userId, role) => {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ token, userId, role }));
     set({ token, userId, role });
   },
+
+  setStateFilter: (stateFilter) => set({ stateFilter }),
+
+  loadTrackIntoDesk: (trackId, voterId) =>
+    set((s) => ({
+      deskTrackId: trackId,
+      deskVoterId: voterId && voterId !== '—' ? voterId : s.deskVoterId,
+    })),
+
+  setDeskSelection: (deskVoterId, deskTrackId) => set({ deskVoterId, deskTrackId }),
 
   logout: () => {
     sessionStorage.removeItem(STORAGE_KEY);

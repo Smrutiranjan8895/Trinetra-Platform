@@ -1,33 +1,18 @@
-import type { TrackState } from '@trinetra/shared';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { verificationApi } from '../lib/verificationApi';
 import { useTrinetraStore } from '../store/useTrinetraStore';
-
-const ALL_STATES: TrackState[] = ['QUEUE', 'VERIFIED', 'INSIDE', 'VOTED', 'EXITED', 'FLAGGED'];
-
-const STATE_BADGE: Record<TrackState, string> = {
-  QUEUE: 'bg-slate-800 text-slate-200 border-slate-700',
-  VERIFIED: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40',
-  INSIDE: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40',
-  VOTED: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
-  EXITED: 'bg-slate-700/40 text-slate-300 border-slate-600',
-  FLAGGED: 'bg-red-500/20 text-red-300 border-red-500/50',
-};
+import { getTrackStateTone, StatusTag } from './CivicChrome';
 
 export function StateBoard() {
   const token = useTrinetraStore((s) => s.token);
   const tracks = useTrinetraStore((s) => s.tracks);
+  const sessions = useTrinetraStore((s) => s.sessions);
+  const stateFilter = useTrinetraStore((s) => s.stateFilter);
+  const setStateFilter = useTrinetraStore((s) => s.setStateFilter);
+  const loadTrackIntoDesk = useTrinetraStore((s) => s.loadTrackIntoDesk);
   const refreshAll = useTrinetraStore((s) => s.refreshAll);
 
-  const counts = ALL_STATES.reduce(
-    (acc, st) => {
-      acc[st] = tracks.filter((t) => t.state === st).length;
-      return acc;
-    },
-    {} as Record<TrackState, number>,
-  );
-
-  const occupancyInside = counts.INSIDE + counts.VOTED;
+  const filtered = stateFilter ? tracks.filter((t) => t.state === stateFilter) : tracks;
 
   const handleResolve = async (trackId: string, action: 'clear' | 'deny') => {
     if (!token) return;
@@ -36,66 +21,107 @@ export function StateBoard() {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-white">Live Track State Board</h2>
-        <span className="rounded-full border border-indigo-500/40 bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-300">
-          Voting Area Occupancy: {occupancyInside}
+    <section className="flex-1 flex flex-col bg-[var(--bg-surface)]">
+      <div className="px-4 sm:px-5 py-3 bg-[var(--bg-recessed)] border-b border-[var(--border-hairline)] flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <h3 className="font-mono-tech text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
+            Active Track Register
+          </h3>
+          {stateFilter && (
+            <button
+              type="button"
+              onClick={() => setStateFilter(null)}
+              className="font-mono-tech text-[10px] text-[#991B1B] dark:text-red-300 hover:underline"
+            >
+              [Clear filter: {stateFilter}]
+            </button>
+          )}
+        </div>
+        <span className="font-mono-tech text-[10px] text-[var(--text-muted)]">
+          {filtered.length} record(s)
         </span>
       </div>
 
-      <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {ALL_STATES.map((st) => (
-          <div key={st} className={`rounded-xl border px-3 py-2 text-center ${STATE_BADGE[st]}`}>
-            <div className="text-lg font-bold">{counts[st]}</div>
-            <div className="text-[11px] font-medium tracking-wide">{st}</div>
-          </div>
-        ))}
-      </div>
-
-      {tracks.length === 0 ? (
-        <p className="py-6 text-center text-sm text-slate-500">
-          No active person tracks yet. Sightings or sessions will appear here.
-        </p>
+      {filtered.length === 0 ? (
+        <div className="px-5 py-12 text-center text-[12px] text-[var(--text-muted)]">
+          Register empty. Active person tracks from cameras or sessions will be listed here.
+        </div>
       ) : (
-        <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-          {tracks.map((t) => (
-            <div
-              key={t.track_id}
-              className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm"
-            >
-              <div className="flex items-center gap-3">
-                <span className="font-mono font-semibold text-white">{t.track_id}</span>
-                <span
-                  className={`rounded-md border px-2 py-0.5 text-xs font-medium ${STATE_BADGE[t.state]}`}
-                >
-                  {t.state}
-                </span>
-                <span className="text-xs text-slate-400">
-                  {t.last_camera_id ? `cam: ${t.last_camera_id}` : 'no camera'} · v{t.version}
-                </span>
-              </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] font-mono-tech text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                <th className="py-2 px-4">Track</th>
+                <th className="py-2 px-4">Voter ID</th>
+                <th className="py-2 px-4">Current State</th>
+                <th className="py-2 px-4">Last Camera</th>
+                <th className="py-2 px-4">Updated</th>
+                <th className="py-2 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-hairline)] text-[11.5px]">
+              {filtered.map((t) => {
+                const linkedSession = sessions.find((s) => s.track_id === t.track_id);
+                const updatedText = t.last_seen_ms
+                  ? new Date(t.last_seen_ms).toLocaleTimeString('en-IN', { hour12: false })
+                  : '—';
 
-              {t.state === 'FLAGGED' && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleResolve(t.track_id, 'clear')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/30"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Clear
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleResolve(t.track_id, 'deny')}
-                    className="inline-flex items-center gap-1 rounded-lg bg-red-500/20 px-2.5 py-1 text-xs font-medium text-red-300 hover:bg-red-500/30"
-                  >
-                    <XCircle className="h-3.5 w-3.5" /> Deny
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
+                return (
+                  <tr key={t.track_id} className="hover:bg-[var(--bg-hover)]">
+                    <td className="py-2.5 px-4 font-mono-tech font-semibold text-[var(--text-primary)]">
+                      {t.track_id}
+                      <span className="ml-1.5 text-[10px] font-normal text-[var(--text-muted)]">
+                        v{t.version}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-4 font-mono-tech text-[var(--text-muted)]">
+                      {linkedSession?.voter_id ?? '—'}
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <StatusTag tone={getTrackStateTone(t.state)} mono>
+                        {t.state}
+                      </StatusTag>
+                    </td>
+                    <td className="py-2.5 px-4 font-mono-tech text-[var(--text-muted)]">
+                      {t.last_camera_id ?? '—'}
+                    </td>
+                    <td className="py-2.5 px-4 font-mono-tech text-[var(--text-muted)]">
+                      {updatedText}
+                    </td>
+                    <td className="py-2.5 px-4 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        {t.state === 'FLAGGED' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void handleResolve(t.track_id, 'clear')}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase bg-[#F0FDF4] text-[#166534] border border-[#BBF7D0] rounded-[2px] hover:bg-emerald-100"
+                            >
+                              <CheckCircle2 className="w-3 h-3" /> Clear
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleResolve(t.track_id, 'deny')}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold uppercase bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA] rounded-[2px] hover:bg-red-100"
+                            >
+                              <XCircle className="w-3 h-3" /> Deny
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => loadTrackIntoDesk(t.track_id, linkedSession?.voter_id)}
+                          className="text-[11px] font-medium text-[var(--text-primary)] hover:underline"
+                        >
+                          Load
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

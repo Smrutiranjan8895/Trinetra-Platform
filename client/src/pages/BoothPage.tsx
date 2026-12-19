@@ -3,6 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import type { BallotCandidate } from '@trinetra/shared';
 import { CheckCircle2, Lock, Vote } from 'lucide-react';
 import { boothApi } from '../lib/boothApi';
+import {
+  CivicFooter,
+  CivicTopRule,
+  StatusTag,
+  ThemeToggle,
+  TrinetraEmblem,
+} from '../components/CivicChrome';
 
 type BoothScreenState = 'STANDBY' | 'ARMED' | 'CAST_DONE' | 'EXPIRED';
 
@@ -92,12 +99,22 @@ export function BoothPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-6 py-10">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-        <div className="flex items-center gap-2">
-          <Lock className="h-3.5 w-3.5 text-emerald-400" />
-          <span>Isolated Ballot Zone (:4001) · No Identity Linked</span>
+    <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <CivicTopRule />
+
+      <header className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <TrinetraEmblem />
+          <div>
+            <div className="text-[14px] font-bold tracking-[0.14em] uppercase">
+              TRINETRA · BALLOT UNIT
+            </div>
+            <div className="font-serif-editorial text-[12px] text-[var(--text-muted)]">
+              Isolated Electronic Ballot Zone (:4001)
+            </div>
+          </div>
         </div>
+
         <div className="flex items-center gap-2">
           <select
             value={boothId}
@@ -106,102 +123,138 @@ export function BoothPage() {
               setBoothId(next);
               setSearchParams({ booth_id: next });
             }}
-            className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-white"
+            className="h-8 px-2 font-mono-tech text-[11px] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] rounded-[2px]"
           >
             <option value="booth-1">booth-1</option>
             <option value="booth-2">booth-2</option>
           </select>
-          <span
-            className={`rounded-full px-2 py-0.5 ${
-              wsConnected ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
-            }`}
-          >
-            {wsConnected ? 'Online' : 'Connecting...'}
-          </span>
+          <StatusTag tone={wsConnected ? 'forest' : 'amber'} mono>
+            {wsConnected ? 'ONLINE' : 'CONNECTING'}
+          </StatusTag>
+          <ThemeToggle />
         </div>
+      </header>
+
+      <div className="bg-[#F0FDF4] dark:bg-emerald-950/30 border-b border-[#BBF7D0] dark:border-emerald-800 px-4 sm:px-6 py-1.5 text-[10.5px] font-mono-tech text-[#166534] dark:text-emerald-300 flex items-center justify-center gap-2">
+        <Lock className="w-3 h-3" />
+        ZERO IDENTITY LINK · NO CAMERAS · SHUFFLED ENCRYPTED STORAGE · NO PER-PERSON TIMESTAMPS
       </div>
 
-      <div className="rounded-3xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
-        {screen === 'STANDBY' && (
-          <div className="py-12 text-center">
-            <Vote className="mx-auto mb-4 h-16 w-16 text-slate-500" />
-            <h1 className="text-2xl font-bold text-white">Booth Standby</h1>
-            <p className="mt-2 text-sm text-slate-400">
-              Waiting for anonymous booth authorization token for{' '}
-              <strong className="font-mono text-slate-200">{boothId}</strong>.
-            </p>
-          </div>
-        )}
-
-        {screen === 'EXPIRED' && (
-          <div className="py-12 text-center">
-            <h1 className="text-2xl font-bold text-amber-300">Session Timed Out</h1>
-            <p className="mt-2 text-sm text-slate-300">
-              Your single-use token expired before casting. Please ask the Presiding Officer for a
-              supervised token reset—your voting eligibility has not been used.
-            </p>
-          </div>
-        )}
-
-        {screen === 'CAST_DONE' && (
-          <div className="py-12 text-center">
-            <CheckCircle2 className="mx-auto mb-4 h-20 w-20 text-emerald-400" />
-            <h1 className="text-3xl font-bold text-emerald-300">Ballot Recorded Anonymously</h1>
-            <p className="mt-3 text-sm text-slate-300">
-              Your selection has been encrypted and staged for shuffled storage. Please exit the
-              polling station.
-            </p>
-          </div>
-        )}
-
-        {screen === 'ARMED' && (
-          <div>
-            <h1 className="text-2xl font-bold text-white">Cast Your Ballot</h1>
-            <p className="mt-1 text-sm text-slate-400">
-              Select one candidate below and confirm. Your choice is encrypted without identity or
-              timestamp.
-            </p>
-
-            <div className="mt-6 space-y-3">
-              {candidates.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelectedChoice(c.id)}
-                  className={`flex w-full items-center justify-between rounded-2xl border p-4 text-left transition ${
-                    selectedChoice === c.id
-                      ? 'border-emerald-400 bg-emerald-500/15 text-white'
-                      : 'border-slate-700 bg-slate-950/70 text-slate-200 hover:border-slate-500'
-                  }`}
-                >
-                  <div>
-                    <div className="text-base font-semibold">{c.name}</div>
-                    <div className="text-xs text-slate-400">{c.party}</div>
-                  </div>
-                  <span className="rounded-lg bg-slate-800 px-3 py-1 text-xs font-medium text-slate-300">
-                    {c.symbol}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {error && (
-              <div className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
-                {error}
+      <main className="flex-1 mx-auto flex w-full max-w-2xl flex-col justify-center px-4 py-10">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] p-6 sm:p-8 shadow-sm">
+          {screen === 'STANDBY' && (
+            <div className="py-12 text-center space-y-3">
+              <div className="mx-auto inline-flex p-5 border border-[var(--border-hairline)] bg-[var(--bg-recessed)]">
+                <Vote className="w-12 h-12 text-[var(--text-muted)]" />
               </div>
-            )}
+              <h1 className="font-serif-editorial text-2xl font-semibold">Booth Standby</h1>
+              <p className="text-[13px] text-[var(--text-muted)]">
+                Waiting for single-use anonymous authorization token for{' '}
+                <strong className="font-mono-tech text-[var(--text-primary)]">{boothId}</strong>.
+              </p>
+            </div>
+          )}
 
-            <button
-              type="button"
-              disabled={!selectedChoice || submitting}
-              onClick={() => void castVote()}
-              className="mt-6 w-full rounded-xl bg-emerald-500 px-5 py-3.5 text-base font-bold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-40"
-            >
-              {submitting ? 'Submitting Anonymously...' : 'Confirm & Cast Ballot'}
-            </button>
-          </div>
-        )}
-      </div>
+          {screen === 'EXPIRED' && (
+            <div className="py-12 text-center space-y-3">
+              <h1 className="font-serif-editorial text-2xl font-semibold text-[#B45309] dark:text-amber-300">
+                Session Timed Out
+              </h1>
+              <p className="text-[13px] text-[var(--text-muted)] max-w-md mx-auto">
+                Your single-use token expired before casting. Request a supervised token reset from
+                the Presiding Officer—your voting eligibility has not been consumed.
+              </p>
+            </div>
+          )}
+
+          {screen === 'CAST_DONE' && (
+            <div className="py-12 text-center space-y-3">
+              <div className="mx-auto inline-flex p-5 border border-[#BBF7D0] bg-[#F0FDF4] text-[#166534] dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="w-14 h-14" />
+              </div>
+              <h1 className="font-serif-editorial text-3xl font-semibold text-[#166534] dark:text-emerald-300">
+                Ballot Recorded Anonymously
+              </h1>
+              <p className="text-[13px] text-[var(--text-muted)] max-w-md mx-auto">
+                Your choice has been encrypted and staged for shuffled insertion into{' '}
+                <code className="font-mono-tech">ballot.db</code>. Please exit the polling booth.
+              </p>
+            </div>
+          )}
+
+          {screen === 'ARMED' && (
+            <div>
+              <div className="border-b border-[var(--border-hairline)] pb-4">
+                <div className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.08em] text-[#166534] dark:text-emerald-300">
+                  OFFICIAL ELECTRONIC BALLOT · {boothId.toUpperCase()}
+                </div>
+                <h1 className="font-serif-editorial text-2xl font-semibold mt-1">
+                  Select One Candidate &amp; Confirm
+                </h1>
+              </div>
+
+              <div className="mt-5 divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)]">
+                {candidates.map((c, idx) => {
+                  const selected = selectedChoice === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedChoice(c.id)}
+                      className={`flex w-full items-center justify-between p-4 text-left transition-colors ${
+                        selected
+                          ? 'bg-[#F0FDF4] dark:bg-emerald-950/40'
+                          : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-4">
+                        <span className="font-mono-tech text-xs font-bold text-[var(--text-muted)] w-6">
+                          0{idx + 1}
+                        </span>
+                        <div>
+                          <div className="text-base font-semibold text-[var(--text-primary)]">
+                            {c.name}
+                          </div>
+                          <div className="text-xs text-[var(--text-muted)]">{c.party}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <StatusTag tone={selected ? 'forest' : 'slate'} mono>
+                          {c.symbol}
+                        </StatusTag>
+                        <span
+                          className={`w-4 h-4 rounded-full border-2 ${
+                            selected
+                              ? 'border-[#166534] bg-[#166534]'
+                              : 'border-[var(--border-strong)]'
+                          }`}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {error && (
+                <div className="mt-4 border border-[#FECACA] border-l-[3px] border-l-[#991B1B] bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#991B1B]">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={!selectedChoice || submitting}
+                onClick={() => void castVote()}
+                className="mt-6 w-full h-12 bg-[#166534] hover:bg-[#14532D] text-white text-sm font-semibold uppercase tracking-[0.08em] rounded-[2px] transition-colors disabled:opacity-40"
+              >
+                {submitting ? 'Encrypting & Submitting...' : 'Confirm & Cast Anonymous Ballot'}
+              </button>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <CivicFooter zoneLabel="ISOLATED BALLOT ZONE (:4001)" />
     </div>
   );
 }
