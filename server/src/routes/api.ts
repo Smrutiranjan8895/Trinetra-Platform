@@ -25,6 +25,7 @@ import type { AuditService } from '../audit/auditService.js';
 import type { AlertService } from '../alerts/alertService.js';
 import type { CameraRegistry } from '../cameras/cameraRegistry.js';
 import type { SessionService } from '../sessions/sessionService.js';
+import type { WebAuthnService } from '../fingerprint/webauthn.js';
 import type { VerificationWsHub } from '../ws/hub.js';
 
 function paramStr(val: string | string[] | undefined): string {
@@ -45,6 +46,7 @@ export interface ApiRouterDeps {
   alerts: AlertService;
   cameras: CameraRegistry;
   sessions: SessionService;
+  webauthn: WebAuthnService;
   wsHub: VerificationWsHub;
   jwtSecret: string;
   serviceSecret: string;
@@ -97,6 +99,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       full_name: voter.full_name,
       voted: voter.voted === 1,
       has_face_template: voter.face_template_enc !== null,
+      has_webauthn: voter.webauthn_cred_id !== null,
       version: voter.version,
     });
   });
@@ -315,6 +318,89 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       res.status(200).json({ session });
     } catch (err) {
       res.status(404).json({ error: (err as Error).message });
+    }
+  });
+
+  // --- WebAuthn Passkey Fingerprint Ceremony (TRD §7.1 / PRD §7.1 B4-B7) ---
+  const WebAuthnRegOptionsSchema = z.object({
+    voter_id: z.string().min(1),
+  });
+
+  router.post('/webauthn/register/options', auth, officerOrPresiding, async (req, res) => {
+    const parsed = WebAuthnRegOptionsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid registration options request', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      const options = await deps.webauthn.createRegistrationOptions(parsed.data.voter_id);
+      res.status(200).json({ options });
+    } catch (err) {
+      res.status(404).json({ error: (err as Error).message });
+    }
+  });
+
+  const WebAuthnRegVerifySchema = z.object({
+    voter_id: z.string().min(1),
+    response: z.record(z.string(), z.unknown()),
+  });
+
+  router.post('/webauthn/register/verify', auth, officerOrPresiding, async (req, res) => {
+    const parsed = WebAuthnRegVerifySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid registration response', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      const result = await deps.webauthn.verifyRegistration(
+        parsed.data.voter_id,
+        parsed.data.response as unknown as Parameters<typeof deps.webauthn.verifyRegistration>[1],
+        req.authUser!.sub,
+      );
+      res.status(result.verified ? 200 : 400).json(result);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  const WebAuthnAuthOptionsSchema = z.object({
+    session_id: z.string().min(1),
+  });
+
+  router.post('/webauthn/auth/options', auth, officerOrPresiding, async (req, res) => {
+    const parsed = WebAuthnAuthOptionsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid authentication options request', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      const options = await deps.webauthn.createAuthenticationOptions(parsed.data.session_id);
+      res.status(200).json({ options });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  const WebAuthnAuthVerifySchema = z.object({
+    session_id: z.string().min(1),
+    response: z.record(z.string(), z.unknown()),
+  });
+
+  router.post('/webauthn/auth/verify', auth, officerOrPresiding, async (req, res) => {
+    const parsed = WebAuthnAuthVerifySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid authentication response', issues: parsed.error.issues });
+      return;
+    }
+    try {
+      const result = await deps.webauthn.verifyAuthentication(
+        parsed.data.session_id,
+        parsed.data.response as unknown as Parameters<typeof deps.webauthn.verifyAuthentication>[1],
+        req.authUser!.sub,
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
     }
   });
 

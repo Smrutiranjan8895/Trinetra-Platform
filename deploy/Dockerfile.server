@@ -1,0 +1,33 @@
+# Trinetra Verification Server (:4000) — Verification Zone (Oracle Cloud Always Free VM / Docker)
+FROM node:22-bookworm-slim AS deps
+
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+COPY shared/package.json shared/package.json
+COPY server/package.json server/package.json
+COPY ballot-service/package.json ballot-service/package.json
+COPY client/package.json client/package.json
+
+RUN npm ci
+
+FROM node:22-bookworm-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./
+COPY tsconfig.base.json ./
+COPY shared ./shared
+COPY server ./server
+COPY scripts/seed.ts ./scripts/seed.ts
+
+RUN npm run typecheck --workspace=@trinetra/shared --workspace=@trinetra/server && \
+    mkdir -p /data
+
+EXPOSE 4000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+CMD ["npx", "tsx", "server/src/index.ts"]

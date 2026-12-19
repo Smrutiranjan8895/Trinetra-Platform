@@ -10,6 +10,12 @@ import type {
   TrackState,
   UserRole,
 } from '@trinetra/shared';
+import type {
+  AuthenticationResponseJSON,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+  RegistrationResponseJSON,
+} from '@simplewebauthn/browser';
 import { VZ_API_URL } from './env';
 
 export interface LoginResponse {
@@ -24,6 +30,7 @@ export interface VoterSummary {
   voted: number;
   version: number;
   has_face_template?: boolean;
+  has_webauthn?: boolean;
 }
 
 export interface TrackSummary {
@@ -173,6 +180,42 @@ export const verificationApi = {
     vzFetch<{ session: SessionSummary }>(`/sessions/${sessionId}/fingerprint`, token, {
       method: 'POST',
       body: JSON.stringify({ passed, method }),
+    }),
+
+  webauthnRegisterOptions: (token: string, voterId: string) =>
+    vzFetch<{ options: PublicKeyCredentialCreationOptionsJSON }>(
+      '/webauthn/register/options',
+      token,
+      {
+        method: 'POST',
+        body: JSON.stringify({ voter_id: voterId }),
+      },
+    ),
+
+  webauthnRegisterVerify: (
+    token: string,
+    voterId: string,
+    response: RegistrationResponseJSON,
+  ) =>
+    vzFetch<{ verified: boolean; cred_id: string | null }>('/webauthn/register/verify', token, {
+      method: 'POST',
+      body: JSON.stringify({ voter_id: voterId, response }),
+    }),
+
+  webauthnAuthOptions: (token: string, sessionId: string) =>
+    vzFetch<{ options: PublicKeyCredentialRequestOptionsJSON }>('/webauthn/auth/options', token, {
+      method: 'POST',
+      body: JSON.stringify({ session_id: sessionId }),
+    }),
+
+  webauthnAuthVerify: (
+    token: string,
+    sessionId: string,
+    response: AuthenticationResponseJSON,
+  ) =>
+    vzFetch<{ verified: boolean; session: SessionSummary }>('/webauthn/auth/verify', token, {
+      method: 'POST',
+      body: JSON.stringify({ session_id: sessionId, response }),
     }),
 
   retryModality: (token: string, sessionId: string, modality: 'face' | 'fingerprint') =>

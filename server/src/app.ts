@@ -10,6 +10,7 @@ import { TrackStateService } from './state/stateService.js';
 import { AlertService } from './alerts/alertService.js';
 import { CameraRegistry } from './cameras/cameraRegistry.js';
 import { SimulatedFingerprintProvider } from './fingerprint/provider.js';
+import { WebAuthnService, type WebAuthnVerifier } from './fingerprint/webauthn.js';
 import { createHttpBallotClient, type BallotZoneClient } from './ballotClient/client.js';
 import { VerificationWsHub } from './ws/hub.js';
 import { SessionService } from './sessions/sessionService.js';
@@ -25,6 +26,7 @@ export interface VerificationAppContext {
   cameras: CameraRegistry;
   wsHub: VerificationWsHub;
   sessions: SessionService;
+  webauthn: WebAuthnService;
   close: () => Promise<void>;
 }
 
@@ -34,6 +36,7 @@ export interface CreateVerificationAppOptions {
   boothIds?: string[];
   enableLoginRateLimit?: boolean;
   enableDevSimulator?: boolean;
+  webauthnVerifier?: Partial<WebAuthnVerifier>;
 }
 
 export function createVerificationApp(
@@ -128,6 +131,18 @@ export function createVerificationApp(
   );
   sessionsRef.current = sessions;
 
+  const webauthn = new WebAuthnService(
+    db,
+    audit,
+    sessions,
+    {
+      rpID: env.WEBAUTHN_RP_ID,
+      rpName: env.WEBAUTHN_RP_NAME,
+      origin: env.WEBAUTHN_ORIGIN,
+    },
+    options.webauthnVerifier,
+  );
+
   wsHub.startHeartbeats();
 
   const app = express();
@@ -157,6 +172,7 @@ export function createVerificationApp(
       alerts,
       cameras,
       sessions,
+      webauthn,
       wsHub,
       jwtSecret: env.JWT_SECRET,
       serviceSecret: env.SERVICE_SECRET,
@@ -193,5 +209,5 @@ export function createVerificationApp(
     db.close();
   };
 
-  return { app, server, db, audit, stateService, alerts, cameras, wsHub, sessions, close };
+  return { app, server, db, audit, stateService, alerts, cameras, wsHub, sessions, webauthn, close };
 }

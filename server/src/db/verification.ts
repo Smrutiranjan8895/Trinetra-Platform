@@ -21,6 +21,14 @@ export interface VoterRow {
   version: number;
 }
 
+export interface WebAuthnCredentialRow {
+  cred_id: string;
+  voter_id: string;
+  public_key: Buffer;
+  counter: number;
+  transports: string | null;
+}
+
 export interface TrackRow {
   track_id: string;
   embedding_mean_enc: Buffer | null;
@@ -246,6 +254,14 @@ export class VerificationDatabase {
         batch_id TEXT PRIMARY KEY,
         applied_ms INTEGER NOT NULL
       );
+
+      CREATE TABLE IF NOT EXISTS webauthn_credentials (
+        cred_id TEXT PRIMARY KEY,
+        voter_id TEXT NOT NULL REFERENCES voters(voter_id) ON DELETE CASCADE,
+        public_key BLOB NOT NULL,
+        counter INTEGER NOT NULL DEFAULT 0,
+        transports TEXT
+      );
     `);
   }
 
@@ -287,14 +303,18 @@ export class VerificationDatabase {
   listVoters(): Array<
     Pick<VoterRow, 'voter_id' | 'full_name' | 'voted' | 'version'> & {
       has_face_template: boolean;
+      has_webauthn: boolean;
     }
   > {
     const rows = this.db
       .prepare(
-        'SELECT voter_id, full_name, voted, version, (face_template_enc IS NOT NULL) AS has_face FROM voters ORDER BY voter_id',
+        'SELECT voter_id, full_name, voted, version, (face_template_enc IS NOT NULL) AS has_face, (webauthn_cred_id IS NOT NULL) AS has_webauthn FROM voters ORDER BY voter_id',
       )
       .all() as Array<
-      Pick<VoterRow, 'voter_id' | 'full_name' | 'voted' | 'version'> & { has_face: number }
+      Pick<VoterRow, 'voter_id' | 'full_name' | 'voted' | 'version'> & {
+        has_face: number;
+        has_webauthn: number;
+      }
     >;
     return rows.map((r) => ({
       voter_id: r.voter_id,
@@ -302,7 +322,49 @@ export class VerificationDatabase {
       voted: r.voted,
       version: r.version,
       has_face_template: r.has_face === 1,
+      has_webauthn: r.has_webauthn === 1,
     }));
+  }
+
+  saveWebAuthnCredential(row: WebAuthnCredentialRow): void {
+    const tx = this.db.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO webauthn_credentials (cred_id, voter_id, public_key, counter, transports)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(cred_id) DO UPDATE SET
+             public_key = excluded.public_key,
+             counter = excluded.counter,
+             transports = excluded.transports`,
+        )
+        .run(row.cred_id, row.voter_id, row.public_key, row.counter, row.transports);
+      this.db
+        .prepare('UPDATE voters SET webauthn_cred_id = ?, version = version + 1 WHERE voter_id = ?')
+        .run(row.cred_id, row.voter_id);
+    });
+    tx();
+  }
+
+  listWebAuthnCredentialsForVoter(voterId: string): WebAuthnCredentialRow[] {
+    return this.db
+      .prepare(
+        'SELECT cred_id, voter_id, public_key, counter, transports FROM webauthn_credentials WHERE voter_id = ?',
+      )
+      .all(voterId) as WebAuthnCredentialRow[];
+  }
+
+  getWebAuthnCredential(credId: string): WebAuthnCredentialRow | undefined {
+    return this.db
+      .prepare(
+        'SELECT cred_id, voter_id, public_key, counter, transports FROM webauthn_credentials WHERE cred_id = ?',
+      )
+      .get(credId) as WebAuthnCredentialRow | undefined;
+  }
+
+  updateWebAuthnCounter(credId: string, newCounter: number): void {
+    this.db
+      .prepare('UPDATE webauthn_credentials SET counter = ? WHERE cred_id = ?')
+      .run(newCounter, credId);
   }
 
   listEnrolledFaceTemplates(): Array<{ voter_id: string; face_template_enc: Buffer }> {
@@ -667,6 +729,7 @@ export class VerificationDatabase {
       this.db.prepare('DELETE FROM events').run();
       this.db.prepare('DELETE FROM tracks').run();
       this.db.prepare('DELETE FROM cast_batches').run();
+      this.db.prepare('DELETE FROM webauthn_credentials').run();
       this.db.prepare('UPDATE voters SET face_template_enc = NULL, webauthn_cred_id = NULL').run();
     });
     tx();

@@ -1,0 +1,86 @@
+# Trinetra Cloud Backend Stack — Verification Zone + Isolated Ballot Zone + Caddy HTTPS/WSS Proxy
+# Deploy on Oracle Cloud Always Free VM (or any Docker host); frontend client/ deploys to Vercel.
+# Usage:
+#   1. Copy ../.env.example to ../.env and set real 64-hex VZ_KEY / BZ_KEY + strong secrets.
+#   2. Export TRINETRA_DOMAIN (e.g. api.trinetra.example.com) and BALLOT_DOMAIN (e.g. ballot.trinetra.example.com).
+#   3. docker compose -f deploy/docker-compose.yml up -d --build
+
+services:
+  verification-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      VZ_PORT: "4000"
+      VZ_DB_PATH: /data/verification.db
+      VZ_KEY: ${VZ_KEY:?Set 64-char hex VZ_KEY}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET (>=16 chars)}
+      SERVICE_SECRET: ${SERVICE_SECRET:?Set SERVICE_SECRET (>=16 chars)}
+      ML_WORKER_SECRET: ${ML_WORKER_SECRET:?Set ML_WORKER_SECRET (>=16 chars)}
+      BZ_INTERNAL_URL: http://ballot-service:4001
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-Trinetra Voting Prototype}
+      WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-http://localhost:5173}
+      T_HIGH: ${T_HIGH:-0.45}
+      T_LOW: ${T_LOW:-0.35}
+      T_DUP: ${T_DUP:-0.55}
+    volumes:
+      - vz_data:/data
+    depends_on:
+      ballot-service:
+        condition: service_healthy
+    networks:
+      - trinetra_net
+
+  ballot-service:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.ballot
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      BZ_PORT: "4001"
+      BZ_DB_PATH: /data/ballot.db
+      BZ_KEY: ${BZ_KEY:?Set 64-char hex BZ_KEY (distinct from VZ_KEY)}
+      SERVICE_SECRET: ${SERVICE_SECRET:?Set SERVICE_SECRET (>=16 chars)}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      VZ_CALLBACK_URL: http://verification-server:4000
+    volumes:
+      - bz_data:/data
+    networks:
+      - trinetra_net
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      TRINETRA_DOMAIN: ${TRINETRA_DOMAIN:-localhost}
+      BALLOT_DOMAIN: ${BALLOT_DOMAIN:-ballot.localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      verification-server:
+        condition: service_healthy
+      ballot-service:
+        condition: service_healthy
+    networks:
+      - trinetra_net
+
+volumes:
+  # Zone Isolation Guarantee: Verification Zone and Ballot Zone never share a disk volume.
+  vz_data:
+  bz_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  trinetra_net:
+    driver: bridge

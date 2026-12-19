@@ -1,0 +1,18 @@
+# Trinetra HTTPS + WSS Reverse Proxy (Caddy 2)
+# Enforces zone boundary: /internal/* endpoints on ballot-service stay internal-only on Docker bridge.
+
+{$TRINETRA_DOMAIN:localhost} {
+	encode gzip
+	reverse_proxy verification-server:4000
+}
+
+{$BALLOT_DOMAIN:ballot.localhost} {
+	encode gzip
+
+	@internal_blocked {
+		path /internal/*
+	}
+	respond @internal_blocked 403
+
+	reverse_proxy ballot-service:4001
+}

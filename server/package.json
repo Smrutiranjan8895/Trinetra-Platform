@@ -9,6 +9,7 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@simplewebauthn/server": "^13.1.1",
     "@trinetra/shared": "*",
     "bcryptjs": "^3.0.2",
     "better-sqlite3": "^11.8.1",

@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import {
+  browserSupportsWebAuthn,
+  startAuthentication,
+  startRegistration,
+} from '@simplewebauthn/browser';
+import {
   Check,
   Fingerprint,
   FlaskConical,
@@ -7,6 +12,7 @@ import {
   Play,
   RotateCcw,
   ScanFace,
+  ShieldCheck,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -42,6 +48,7 @@ export function VerificationConsole() {
   const [simTrackId, setSimTrackId] = useState('P1');
   const [simFaceScore, setSimFaceScore] = useState('0.88');
   const [simLiveness, setSimLiveness] = useState<'pass' | 'fail' | 'uncertain'>('pass');
+  const webAuthnSupported = browserSupportsWebAuthn();
 
   const activeSession = sessions.find(
     (s) => s.status === 'ACTIVE' || s.status === 'AWAITING_FALLBACK',
@@ -183,7 +190,7 @@ export function VerificationConsole() {
             {voters.map((v) => (
               <option key={v.voter_id} value={v.voter_id}>
                 {v.voter_id} — {v.full_name} {v.has_face_template ? '[Face ✓]' : '[No Face]'}{' '}
-                {v.voted ? '(VOTED)' : ''}
+                {v.has_webauthn ? '[Passkey ✓]' : ''} {v.voted ? '(VOTED)' : ''}
               </option>
             ))}
           </select>
@@ -219,25 +226,58 @@ export function VerificationConsole() {
           </select>
         </div>
 
-        <button
-          type="button"
-          disabled={!token}
-          onClick={() =>
-            void runAction(async () => {
-              if (!token) return;
-              const res = await verificationApi.startSession(token, {
-                voter_id: deskVoterId,
-                track_id: deskTrackId.trim().toUpperCase(),
-                camera_id: cameraId,
-              });
-              setStatusMsg(`Opened session for ${res.session.voter_id} (${res.session.track_id}).`);
-            })
-          }
-          className="w-full h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-semibold uppercase tracking-[0.06em] rounded-[5px] inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
-        >
-          <Play className="w-3 h-3 fill-current" />
-          Start Verification Session
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <button
+            type="button"
+            disabled={!token}
+            onClick={() =>
+              void runAction(async () => {
+                if (!token) return;
+                const res = await verificationApi.startSession(token, {
+                  voter_id: deskVoterId,
+                  track_id: deskTrackId.trim().toUpperCase(),
+                  camera_id: cameraId,
+                });
+                setStatusMsg(`Opened session for ${res.session.voter_id} (${res.session.track_id}).`);
+              })
+            }
+            className="flex-1 h-8 bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-primary-fg)] text-[11px] font-semibold uppercase tracking-[0.06em] rounded-[5px] inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
+          >
+            <Play className="w-3 h-3 fill-current" />
+            Start Verification Session
+          </button>
+
+          <button
+            type="button"
+            disabled={!token || !webAuthnSupported}
+            title={
+              webAuthnSupported
+                ? 'Enroll hardware / platform WebAuthn passkey for selected voter'
+                : 'WebAuthn requires HTTPS or localhost'
+            }
+            onClick={() =>
+              void runAction(async () => {
+                if (!token) return;
+                const { options } = await verificationApi.webauthnRegisterOptions(token, deskVoterId);
+                const attestation = await startRegistration({ optionsJSON: options });
+                const res = await verificationApi.webauthnRegisterVerify(
+                  token,
+                  deskVoterId,
+                  attestation,
+                );
+                setStatusMsg(
+                  res.verified
+                    ? `WebAuthn Passkey enrolled for ${deskVoterId}.`
+                    : `Passkey registration did not verify for ${deskVoterId}.`,
+                );
+              })
+            }
+            className="h-8 px-3 border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-recessed)] text-[var(--text-primary)] text-[10.5px] font-semibold rounded-[5px] inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-[#147A58]" />
+            Enroll Passkey
+          </button>
+        </div>
       </div>
 
       {/* Collapsible Dev Simulator */}
@@ -407,41 +447,71 @@ export function VerificationConsole() {
                 </div>
 
                 {latestSession.status === 'ACTIVE' && (
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void runAction(async () => {
-                          await verificationApi.submitFingerprint(
-                            token,
-                            latestSession.session_id,
-                            true,
-                            'simulated',
-                          );
-                          setStatusMsg('Fingerprint PASS (SIMULATED).');
-                        })
-                      }
-                      className="flex-1 h-7 rounded-[4px] bg-[#147A58] hover:bg-[#0F6146] text-white text-[10.5px] font-semibold"
-                    >
-                      YES (Pass)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void runAction(async () => {
-                          await verificationApi.submitFingerprint(
-                            token,
-                            latestSession.session_id,
-                            false,
-                            'simulated',
-                          );
-                          setStatusMsg('Fingerprint FAIL (SIMULATED).');
-                        })
-                      }
-                      className="flex-1 h-7 rounded-[4px] border border-[#B91C1C] text-[#B91C1C] hover:bg-[#FEF2F2] text-[10.5px] font-semibold dark:text-red-300 dark:border-red-700"
-                    >
-                      NO (Fail)
-                    </button>
+                  <div className="space-y-1.5">
+                    {webAuthnSupported && sessionVoter?.has_webauthn && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void runAction(async () => {
+                            const { options } = await verificationApi.webauthnAuthOptions(
+                              token,
+                              latestSession.session_id,
+                            );
+                            const assertion = await startAuthentication({ optionsJSON: options });
+                            const res = await verificationApi.webauthnAuthVerify(
+                              token,
+                              latestSession.session_id,
+                              assertion,
+                            );
+                            setStatusMsg(
+                              res.verified
+                                ? 'Fingerprint PASS (WebAuthn Passkey verified).'
+                                : 'Fingerprint FAIL (WebAuthn Passkey rejected).',
+                            );
+                          })
+                        }
+                        className="w-full h-7 rounded-[4px] bg-[#0F2440] hover:bg-[#16345B] text-white text-[10.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        Verify WebAuthn Passkey
+                      </button>
+                    )}
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void runAction(async () => {
+                            await verificationApi.submitFingerprint(
+                              token,
+                              latestSession.session_id,
+                              true,
+                              'simulated',
+                            );
+                            setStatusMsg('Fingerprint PASS (SIMULATED).');
+                          })
+                        }
+                        className="flex-1 h-7 rounded-[4px] bg-[#147A58] hover:bg-[#0F6146] text-white text-[10.5px] font-semibold"
+                      >
+                        YES (Pass)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void runAction(async () => {
+                            await verificationApi.submitFingerprint(
+                              token,
+                              latestSession.session_id,
+                              false,
+                              'simulated',
+                            );
+                            setStatusMsg('Fingerprint FAIL (SIMULATED).');
+                          })
+                        }
+                        className="flex-1 h-7 rounded-[4px] border border-[#B91C1C] text-[#B91C1C] hover:bg-[#FEF2F2] text-[10.5px] font-semibold dark:text-red-300 dark:border-red-700"
+                      >
+                        NO (Fail)
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
