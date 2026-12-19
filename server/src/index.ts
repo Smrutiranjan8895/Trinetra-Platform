@@ -1,11 +1,22 @@
+import { pathToFileURL } from 'node:url';
 import { parseVzEnv } from './config/env.js';
+import { createVerificationApp } from './app.js';
 
-/** Phase 0 bootstrap entry point (HTTP/WS routes wired in Phase 1). */
 export function bootstrap(): void {
   const env = parseVzEnv();
-  console.log(`[verification-server] Config validated for port ${env.VZ_PORT} (${env.NODE_ENV})`);
+  const ctx = createVerificationApp({ env });
+
+  ctx.server.listen(env.VZ_PORT, () => {
+    console.log(`[verification-server] Listening on :${env.VZ_PORT} (${env.NODE_ENV})`);
+  });
+
+  const shutdown = (): void => {
+    void ctx.close().then(() => process.exit(0));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   bootstrap();
 }

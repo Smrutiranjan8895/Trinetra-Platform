@@ -1,11 +1,22 @@
+import { pathToFileURL } from 'node:url';
 import { parseBzEnv } from './config/env.js';
+import { createBallotApp } from './app.js';
 
-/** Phase 0 bootstrap entry point (Ballot HTTP/WS routes wired in Phase 1). */
 export function bootstrap(): void {
   const env = parseBzEnv();
-  console.log(`[ballot-service] Config validated for port ${env.BZ_PORT} (${env.NODE_ENV})`);
+  const ctx = createBallotApp({ env });
+
+  ctx.server.listen(env.BZ_PORT, () => {
+    console.log(`[ballot-service] Listening on :${env.BZ_PORT} (${env.NODE_ENV})`);
+  });
+
+  const shutdown = (): void => {
+    void ctx.close().then(() => process.exit(0));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   bootstrap();
 }
