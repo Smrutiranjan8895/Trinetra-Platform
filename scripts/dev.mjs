@@ -12,7 +12,7 @@ if (!fs.existsSync(envPath) && fs.existsSync(envExamplePath)) {
 }
 
 // Parse .env into child process env without external dependencies
-const fileEnv: Record<string, string> = {};
+const fileEnv = {};
 if (fs.existsSync(envPath)) {
   for (const line of fs.readFileSync(envPath, 'utf-8').split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -24,9 +24,14 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const mergedEnv = { ...process.env, ...fileEnv };
+const mergedEnv = {
+  ...process.env,
+  ...fileEnv,
+  VZ_DB_PATH: path.resolve(rootDir, fileEnv.VZ_DB_PATH || './data/verification.db'),
+  BZ_DB_PATH: path.resolve(rootDir, fileEnv.BZ_DB_PATH || './data/ballot.db'),
+};
 
-function runStep(cmd: string, args: string[]): Promise<void> {
+function runStep(cmd, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       cwd: rootDir,
@@ -50,7 +55,7 @@ async function main() {
     ['npm', ['run', 'dev', '--workspace=@trinetra/ballot-service']],
     ['npm', ['run', 'dev', '--workspace=@trinetra/server']],
     ['npm', ['run', 'dev', '--workspace=@trinetra/client']],
-  ] as const;
+  ];
 
   const children = services.map(([cmd, args]) =>
     spawn(cmd, [...args], {
