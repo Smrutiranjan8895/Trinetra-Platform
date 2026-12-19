@@ -587,6 +587,12 @@ export class VerificationDatabase {
       | undefined;
   }
 
+  listSessions(limit = 50): SessionRow[] {
+    return this.db
+      .prepare('SELECT * FROM sessions ORDER BY updated_ms DESC LIMIT ?')
+      .all(limit) as SessionRow[];
+  }
+
   updateSession(sessionId: string, fields: Partial<SessionRow>): SessionRow | undefined {
     const current = this.getSession(sessionId);
     if (!current) return undefined;

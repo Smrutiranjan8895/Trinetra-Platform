@@ -18,6 +18,7 @@ import {
   requireAuth,
   requireRole,
   signJwt,
+  verifyJwt,
   verifyPassword,
 } from '../auth/authService.js';
 import type { AuditService } from '../audit/auditService.js';
@@ -154,6 +155,14 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
   });
 
   // --- Sessions ---
+  router.get('/sessions', auth, officerOrPresiding, (_req, res) => {
+    res.status(200).json({ sessions: deps.db.listSessions() });
+  });
+
+  router.get('/booths', auth, officerOrPresiding, (_req, res) => {
+    res.status(200).json({ booths: deps.db.listBoothAssignments() });
+  });
+
   const StartSessionSchema = z.object({
     voter_id: z.string().min(1),
     track_id: z.string().min(1),
@@ -321,8 +330,9 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       res.status(400).json({ error: 'Invalid approve payload', issues: parsed.error.issues });
       return;
     }
+    const code = paramStr(req.params.code);
     const cam = deps.cameras.approvePairing(
-      paramStr(req.params.code),
+      code,
       parsed.data.camera_id,
       parsed.data.zone,
       req.authUser!.sub,
@@ -331,6 +341,7 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
       res.status(404).json({ error: 'Pairing code not found or expired' });
       return;
     }
+    deps.wsHub.notifyCameraPaired(code, cam);
     deps.wsHub.pushCameraConfig({
       type: 'camera_config',
       camera_id: cam.camera_id,
@@ -419,11 +430,28 @@ export function createApiRouter(deps: ApiRouterDeps): Router {
     res.status(200).json({ audit: rows });
   });
 
-  // --- MJPEG Live Stream ---
-  router.get('/video/:camera_id', auth, officerOrPresiding, (req, res) => {
+  // --- MJPEG Live Stream (accepts Bearer header or ?token= for <img> tags) ---
+  router.get('/video/:camera_id', (req, res) => {
+    const authHeader = req.header('authorization');
+    const queryToken = typeof req.query.token === 'string' ? req.query.token : undefined;
+    const rawToken = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length).trim()
+      : queryToken;
+    if (!rawToken) {
+      res.status(401).json({ error: 'Missing token' });
+      return;
+    }
+    try {
+      verifyJwt(rawToken, deps.jwtSecret);
+    } catch {
+      res.status(401).json({ error: 'Invalid token' });
+      return;
+    }
+
     res.writeHead(200, {
       'Content-Type': 'multipart/x-mixed-replace; boundary=frame',
       'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
       Connection: 'keep-alive',
     });
 

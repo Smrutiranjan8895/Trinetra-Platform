@@ -10,7 +10,7 @@ import {
   type WsEnvelope,
   MlToNodeMessageSchema,
 } from '@trinetra/shared';
-import type { VerificationDatabase } from '../db/verification.js';
+import type { CameraRow, VerificationDatabase } from '../db/verification.js';
 import { verifyJwt } from '../auth/authService.js';
 import type { CameraRegistry } from '../cameras/cameraRegistry.js';
 
@@ -34,6 +34,8 @@ export class VerificationWsHub {
   private readonly adminSockets = new Set<WebSocket>();
   private readonly kioskSockets = new Set<WebSocket>();
   private readonly cameraSockets = new Map<string, WebSocket>();
+  private readonly socketCameraIds = new WeakMap<WebSocket, string>();
+  private readonly pendingPairSockets = new Map<string, WebSocket>();
   private workerSocket: WebSocket | null = null;
   private latestKioskMessage: KioskMessagePayload = {
     step: 'IDLE',
@@ -147,7 +149,7 @@ export class VerificationWsHub {
 
   private setupCamera(): void {
     this.wssCamera.on('connection', (ws: WebSocket) => {
-      let boundCameraId: string | null = null;
+      let pendingCode: string | null = null;
 
       ws.on('message', (data, isBinary) => {
         if (!isBinary) {
@@ -159,11 +161,14 @@ export class VerificationWsHub {
             };
             if (msg.type === 'pair_request') {
               const pending = this.cameras.requestPairing(msg.label ?? 'Browser Camera', 'browser');
+              pendingCode = pending.code;
+              this.pendingPairSockets.set(pending.code, ws);
               ws.send(JSON.stringify({ type: 'pair_code', code: pending.code }));
+              this.broadcastAdmin('camera_pair_requested', pending);
             } else if (msg.type === 'hello' && msg.camera_id) {
-              boundCameraId = msg.camera_id;
-              this.cameraSockets.set(boundCameraId, ws);
-              const cam = this.cameras.setStatus(boundCameraId, 'online');
+              this.socketCameraIds.set(ws, msg.camera_id);
+              this.cameraSockets.set(msg.camera_id, ws);
+              const cam = this.cameras.setStatus(msg.camera_id, 'online');
               if (cam) {
                 ws.send(
                   JSON.stringify({
@@ -181,6 +186,7 @@ export class VerificationWsHub {
           return;
         }
 
+        const boundCameraId = this.socketCameraIds.get(ws);
         const buf = Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer);
         if (buf.length > 350_000 || !boundCameraId) return;
         const serverTsMs = Date.now();
@@ -189,6 +195,10 @@ export class VerificationWsHub {
       });
 
       ws.on('close', () => {
+        if (pendingCode) {
+          this.pendingPairSockets.delete(pendingCode);
+        }
+        const boundCameraId = this.socketCameraIds.get(ws);
         if (boundCameraId) {
           this.cameraSockets.delete(boundCameraId);
           this.cameras.setStatus(boundCameraId, 'offline');
@@ -196,6 +206,22 @@ export class VerificationWsHub {
         }
       });
     });
+  }
+
+  notifyCameraPaired(code: string, cam: CameraRow): void {
+    const ws = this.pendingPairSockets.get(code);
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    this.pendingPairSockets.delete(code);
+    this.socketCameraIds.set(ws, cam.camera_id);
+    this.cameraSockets.set(cam.camera_id, ws);
+    ws.send(
+      JSON.stringify({
+        type: 'pair_approved',
+        camera_id: cam.camera_id,
+        zone: cam.zone,
+        fps: 4,
+      }),
+    );
   }
 
   private setupWorker(): void {
