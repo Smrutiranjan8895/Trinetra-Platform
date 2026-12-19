@@ -23,6 +23,7 @@ export interface VoterSummary {
   full_name: string;
   voted: number;
   version: number;
+  has_face_template?: boolean;
 }
 
 export interface TrackSummary {

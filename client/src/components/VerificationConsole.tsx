@@ -182,7 +182,8 @@ export function VerificationConsole() {
           >
             {voters.map((v) => (
               <option key={v.voter_id} value={v.voter_id}>
-                {v.voter_id} — {v.full_name} {v.voted ? '(VOTED)' : ''}
+                {v.voter_id} — {v.full_name} {v.has_face_template ? '[Face ✓]' : '[No Face]'}{' '}
+                {v.voted ? '(VOTED)' : ''}
               </option>
             ))}
           </select>

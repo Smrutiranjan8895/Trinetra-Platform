@@ -210,7 +210,8 @@ export const useTrinetraStore = create<TrinetraState>((set, get) => ({
             msg.type === 'alert_updated' ||
             msg.type === 'camera_status' ||
             msg.type === 'camera_pair_requested' ||
-            msg.type === 'fusion_result'
+            msg.type === 'fusion_result' ||
+            msg.type === 'voter_enrolled'
           ) {
             void get().refreshAll();
           }

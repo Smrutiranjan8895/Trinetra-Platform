@@ -11,6 +11,7 @@ import {
   NodeToMlMessageSchema,
   ReidSightingSchema,
   StartFaceScanCmdSchema,
+  SyncFaceGalleryCmdSchema,
   WorkerHealthSchema,
 } from './schemas.js';
 
@@ -28,6 +29,7 @@ export function buildContractJsonSchema(): Record<string, unknown> {
       CameraConfigCmd: zodToJsonSchema(CameraConfigCmdSchema, { $refStrategy: 'none' }),
       StartFaceScanCmd: zodToJsonSchema(StartFaceScanCmdSchema, { $refStrategy: 'none' }),
       EnrollVoterCmd: zodToJsonSchema(EnrollVoterCmdSchema, { $refStrategy: 'none' }),
+      SyncFaceGalleryCmd: zodToJsonSchema(SyncFaceGalleryCmdSchema, { $refStrategy: 'none' }),
       MlToNodeMessage: zodToJsonSchema(MlToNodeMessageSchema, { $refStrategy: 'none' }),
       NodeToMlMessage: zodToJsonSchema(NodeToMlMessageSchema, { $refStrategy: 'none' }),
     },

@@ -284,10 +284,33 @@ export class VerificationDatabase {
       .get(voterId) as VoterRow | undefined;
   }
 
-  listVoters(): Array<Pick<VoterRow, 'voter_id' | 'full_name' | 'voted' | 'version'>> {
+  listVoters(): Array<
+    Pick<VoterRow, 'voter_id' | 'full_name' | 'voted' | 'version'> & {
+      has_face_template: boolean;
+    }
+  > {
+    const rows = this.db
+      .prepare(
+        'SELECT voter_id, full_name, voted, version, (face_template_enc IS NOT NULL) AS has_face FROM voters ORDER BY voter_id',
+      )
+      .all() as Array<
+      Pick<VoterRow, 'voter_id' | 'full_name' | 'voted' | 'version'> & { has_face: number }
+    >;
+    return rows.map((r) => ({
+      voter_id: r.voter_id,
+      full_name: r.full_name,
+      voted: r.voted,
+      version: r.version,
+      has_face_template: r.has_face === 1,
+    }));
+  }
+
+  listEnrolledFaceTemplates(): Array<{ voter_id: string; face_template_enc: Buffer }> {
     return this.db
-      .prepare('SELECT voter_id, full_name, voted, version FROM voters ORDER BY voter_id')
-      .all() as Array<Pick<VoterRow, 'voter_id' | 'full_name' | 'voted' | 'version'>>;
+      .prepare(
+        'SELECT voter_id, face_template_enc FROM voters WHERE face_template_enc IS NOT NULL ORDER BY voter_id',
+      )
+      .all() as Array<{ voter_id: string; face_template_enc: Buffer }>;
   }
 
   updateVoterFaceTemplate(voterId: string, faceTemplateEnc: Buffer): void {

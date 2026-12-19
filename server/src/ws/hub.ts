@@ -19,6 +19,7 @@ export interface WsHubHandlers {
   onCameraFrame: (cameraId: string, jpegBuffer: Buffer, serverTsMs: number) => void;
   onWorkerConnectionChange: (online: boolean) => void;
   onCameraDisconnected: (cameraId: string) => void;
+  onWorkerConnected?: () => void;
 }
 
 /**
@@ -236,7 +237,7 @@ export class VerificationWsHub {
       this.lastWorkerHealthMs = Date.now();
       this.handlers.onWorkerConnectionChange(true);
 
-      // Sync current camera configs to freshly connected ML worker.
+      // Sync current camera configs and enrolled face gallery to freshly connected ML worker.
       for (const cam of this.cameras.listCameras()) {
         this.sendToWorker({
           type: 'camera_config',
@@ -246,6 +247,7 @@ export class VerificationWsHub {
           fps: 4,
         });
       }
+      this.handlers.onWorkerConnected?.();
 
       ws.on('message', (data, isBinary) => {
         if (isBinary) {

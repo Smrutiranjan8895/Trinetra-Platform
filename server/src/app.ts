@@ -86,6 +86,9 @@ export function createVerificationApp(
       wsHub.broadcastAdmin('camera_status', { camera_id: cameraId, status: 'offline' });
       wsHub.broadcastAdmin('alert_created', alert);
     },
+    onWorkerConnected: () => {
+      sessionsRef.current?.pushFullFaceGalleryToWorker();
+    },
   });
 
   const sessions = new SessionService(
@@ -101,6 +104,7 @@ export function createVerificationApp(
       onAlertCreated: (alert) => wsHub.broadcastAdmin('alert_created', alert),
       onFusionResult: (payload) => wsHub.broadcastAdmin('fusion_result', payload),
       onSighting: (payload) => wsHub.broadcastAdmin('sighting', payload),
+      onVoterEnrolled: (payload) => wsHub.broadcastAdmin('voter_enrolled', payload),
       onKioskStep: (step, message) => wsHub.broadcastKiosk({ step, message }),
       sendEnrollToWorker: (voterId, cameraId) =>
         wsHub.sendToWorker({ type: 'enroll_voter', voter_id: voterId, camera_id: cameraId, frames_required: 5 }),
@@ -110,6 +114,11 @@ export function createVerificationApp(
           session_id: sessionId,
           claimed_voter_id: voterId,
           camera_id: cameraId,
+        }),
+      syncGalleryToWorker: (templates) =>
+        wsHub.sendToWorker({
+          type: 'sync_face_gallery',
+          templates,
         }),
     },
     { tHigh: env.T_HIGH, tLow: env.T_LOW, tDup: env.T_DUP },

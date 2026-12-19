@@ -18,16 +18,18 @@ import {
   fuseReidReappearance,
   type BiometricThresholds,
 } from '../fusion/fusionEngine.js';
-import { encryptEmbedding } from '../crypto/aes.js';
+import { decryptEmbedding, encryptEmbedding } from '../crypto/aes.js';
 
 export interface SessionBroadcaster {
   onStateChanged: (payload: unknown, eventRow?: { seq: number; event_id: string; server_ts_ms: number }) => void;
   onAlertCreated: (alert: unknown) => void;
   onFusionResult: (payload: unknown) => void;
   onSighting: (payload: unknown) => void;
+  onVoterEnrolled?: (payload: { voter_id: string; success: boolean; quality?: number; error?: string }) => void;
   onKioskStep: (step: KioskStep, message: string) => void;
   sendEnrollToWorker: (voterId: string, cameraId: string) => boolean;
   sendFaceScanToWorker: (sessionId: string, voterId: string, cameraId: string) => boolean;
+  syncGalleryToWorker?: (templates: Array<{ voter_id: string; embedding: number[] }>) => boolean;
 }
 
 const KIOSK_MESSAGES: Record<KioskStep, string> = {
@@ -671,6 +673,11 @@ export class SessionService {
         kind: 'ENROLLMENT_FAILED',
       });
       this.broadcaster.onAlertCreated(alert);
+      this.broadcaster.onVoterEnrolled?.({
+        voter_id: result.voter_id,
+        success: false,
+        error: result.error,
+      });
       return;
     }
     const enc = encryptEmbedding(result.embedding, this.vzKey);
@@ -679,6 +686,22 @@ export class SessionService {
       voter_id: result.voter_id,
       quality: result.quality ?? null,
     });
+    this.broadcaster.onVoterEnrolled?.({
+      voter_id: result.voter_id,
+      success: true,
+      quality: result.quality,
+    });
+    this.pushFullFaceGalleryToWorker();
+  }
+
+  pushFullFaceGalleryToWorker(): void {
+    if (!this.broadcaster.syncGalleryToWorker) return;
+    const rows = this.db.listEnrolledFaceTemplates();
+    const templates = rows.map((r) => ({
+      voter_id: r.voter_id,
+      embedding: decryptEmbedding(r.face_template_enc, this.vzKey),
+    }));
+    this.broadcaster.syncGalleryToWorker(templates);
   }
 
   clearOrDenyFlaggedTrack(

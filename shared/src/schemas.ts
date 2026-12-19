@@ -171,6 +171,18 @@ export const EnrollVoterCmdSchema = z.object({
 });
 export type EnrollVoterCmd = z.infer<typeof EnrollVoterCmdSchema>;
 
+export const FaceGalleryEntrySchema = z.object({
+  voter_id: z.string().min(1),
+  embedding: z.array(z.number()).min(1),
+});
+export type FaceGalleryEntry = z.infer<typeof FaceGalleryEntrySchema>;
+
+export const SyncFaceGalleryCmdSchema = z.object({
+  type: z.literal('sync_face_gallery'),
+  templates: z.array(FaceGalleryEntrySchema),
+});
+export type SyncFaceGalleryCmd = z.infer<typeof SyncFaceGalleryCmdSchema>;
+
 export const MlToNodeMessageSchema = z.discriminatedUnion('type', [
   ReidSightingSchema,
   FaceResultSchema,
@@ -183,6 +195,7 @@ export const NodeToMlMessageSchema = z.discriminatedUnion('type', [
   CameraConfigCmdSchema,
   StartFaceScanCmdSchema,
   EnrollVoterCmdSchema,
+  SyncFaceGalleryCmdSchema,
 ]);
 export type NodeToMlMessage = z.infer<typeof NodeToMlMessageSchema>;
 
